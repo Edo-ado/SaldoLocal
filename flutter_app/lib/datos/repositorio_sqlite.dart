@@ -1,9 +1,18 @@
+import 'dart:convert';
+
 import 'package:sqflite/sqflite.dart';
 
+import '../avanzadas/dominio/calendario.dart';
+import '../avanzadas/dominio/planes.dart';
+import '../avanzadas/dominio/agenda.dart';
 import '../dominio/fechas.dart';
 import '../dominio/importes.dart';
+import '../dominio/identificador.dart';
 import '../libros/dominio/libros.dart';
+import '../movimientos/aplicacion/operar_movimientos.dart';
 import '../movimientos/dominio/movimiento.dart';
+
+part 'repositorio_avanzado.dart';
 
 class RepositorioSqlite implements RepositorioLibros, RepositorioMovimientos {
   const RepositorioSqlite(this._db);
@@ -278,6 +287,21 @@ class RepositorioSqlite implements RepositorioLibros, RepositorioMovimientos {
     final registros = preparar(await _cuentas(tx, libro), previo);
     for (final (i, registro) in registros.indexed) {
       final valores = _valores(libro, registro);
+      if (registro.meta != null) {
+        final meta = await tx.query(
+          'metas',
+          columns: ['cuenta'],
+          where: 'libro=? AND id=?',
+          whereArgs: [libro, registro.meta],
+        );
+        if (registro.tipo != TipoMovimiento.transferencia ||
+            meta.isEmpty ||
+            meta.single['cuenta'] != registro.destino) {
+          throw const FormatException(
+            'El aporte debe ir a la cuenta de la meta.',
+          );
+        }
+      }
       if (i == 0 && editar != null) {
         if (registro.id != editar) {
           throw ArgumentError('El ID del movimiento debe conservarse.');

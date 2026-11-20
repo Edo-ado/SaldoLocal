@@ -24,6 +24,7 @@ class OperarMovimientos {
     String nota = '',
     String? miembro,
     String? etiqueta,
+    String? meta,
   }) => _guardar(
     libro,
     editar,
@@ -37,6 +38,7 @@ class OperarMovimientos {
     miembro,
     etiqueta,
     (_) => (tipo: tipo, cuenta: cuenta, destino: destino),
+    meta: meta,
   );
 
   Future<void> liquidar(
@@ -87,72 +89,106 @@ class OperarMovimientos {
     ({TipoMovimiento tipo, String cuenta, String? destino}) Function(
       List<Cuenta>,
     )
-    ruta,
-  ) async {
-    validarFecha(fecha);
-    final importe = evaluarImporte(expresion);
-    if (importe <= 0) {
-      throw const FormatException('El importe debe ser positivo.');
-    }
+    ruta, {
+    String? meta,
+  }) async {
     final nuevoId = editar ?? id ?? nuevoIdentificador();
     await repositorio.guardarMovimiento(libro, editar, (cuentas, anterior) {
       final seleccion = ruta(cuentas);
-      final tipo = seleccion.tipo;
-      if (anterior != null && anterior.tipo != tipo) {
-        throw const FormatException(
-          'El tipo del movimiento se conserva al editar.',
-        );
-      }
-      final origen = _cuenta(cuentas, seleccion.cuenta);
-      final transferencia = tipo == TipoMovimiento.transferencia;
-      final destino = transferencia
-          ? _cuenta(cuentas, seleccion.destino)
-          : null;
-      if (destino?.id == origen.id) {
-        throw const FormatException('Elegí una cuenta de destino distinta.');
-      }
-      final tasa = anterior?.cuenta == origen.id ? anterior!.tasa : origen.tasa;
-      final tasaDestino = destino == null
-          ? null
-          : anterior?.destino == destino.id
-          ? anterior!.tasaDestino
-          : destino.tasa;
-      final movimiento = Movimiento(
+      return prepararMovimiento(
+        cuentas,
+        seleccion,
         id: nuevoId,
-        tipo: tipo,
-        cuenta: origen.id,
         fecha: fecha,
-        importe: importe,
-        tasa: tasa,
-        destino: destino?.id,
-        tasaDestino: tasaDestino,
-        recibido: tasaDestino == null
-            ? null
-            : convertirImporte(importe, tasa, tasaDestino),
-        categoria: transferencia ? 'Transferencia' : categoria,
-        nota: nota,
-        miembro: miembro ?? anterior?.miembro ?? 'Yo',
-        etiqueta: etiqueta ?? anterior?.etiqueta ?? '',
-        comprobante: anterior?.comprobante ?? '',
-        meta: anterior?.meta,
-      );
-      if (!transferencia) return [movimiento];
-      final cargo = comision.trim().isEmpty ? 0 : evaluarImporte(comision);
-      if (cargo < 0) {
-        throw const FormatException('La comisión debe ser positiva.');
-      }
-      return registrosTransferencia(
-        movimiento,
-        comision: cargo,
+        importe: evaluarImporte(expresion),
+        anterior: anterior,
+        comision:
+            seleccion.tipo != TipoMovimiento.transferencia ||
+                comision.trim().isEmpty
+            ? 0
+            : evaluarImporte(comision),
         categoriaComision: categoriaComision,
+        categoria: categoria,
+        nota: nota,
+        miembro: miembro,
+        etiqueta: etiqueta,
+        meta: meta,
       );
     });
   }
+}
 
-  Cuenta _cuenta(List<Cuenta> cuentas, String? id) {
-    for (final c in cuentas) {
-      if (c.id == id) return c;
-    }
-    throw const FormatException('Elegí una cuenta del libro activo.');
+List<Movimiento> prepararMovimiento(
+  List<Cuenta> cuentas,
+  ({TipoMovimiento tipo, String cuenta, String? destino}) seleccion, {
+  required String id,
+  required String fecha,
+  required int importe,
+  Movimiento? anterior,
+  int comision = 0,
+  String categoriaComision = 'Comisión',
+  String categoria = 'Otros',
+  String nota = '',
+  String? miembro,
+  String? etiqueta,
+  String? meta,
+}) {
+  validarFecha(fecha);
+  if (importe <= 0) {
+    throw const FormatException('El importe debe ser positivo.');
   }
+  if (comision < 0) {
+    throw const FormatException('La comisión debe ser positiva.');
+  }
+  final tipo = seleccion.tipo;
+  if (anterior != null && anterior.tipo != tipo) {
+    throw const FormatException(
+      'El tipo del movimiento se conserva al editar.',
+    );
+  }
+  final origen = _cuenta(cuentas, seleccion.cuenta);
+  final transferencia = tipo == TipoMovimiento.transferencia;
+  final destino = transferencia ? _cuenta(cuentas, seleccion.destino) : null;
+  if (destino?.id == origen.id) {
+    throw const FormatException('Elegí una cuenta de destino distinta.');
+  }
+  final tasa = anterior?.cuenta == origen.id ? anterior!.tasa : origen.tasa;
+  final tasaDestino = destino == null
+      ? null
+      : anterior?.destino == destino.id
+      ? anterior!.tasaDestino
+      : destino.tasa;
+  final movimiento = Movimiento(
+    id: id,
+    tipo: tipo,
+    cuenta: origen.id,
+    fecha: fecha,
+    importe: importe,
+    tasa: tasa,
+    destino: destino?.id,
+    tasaDestino: tasaDestino,
+    recibido: tasaDestino == null
+        ? null
+        : convertirImporte(importe, tasa, tasaDestino),
+    categoria: transferencia ? 'Transferencia' : categoria,
+    nota: nota,
+    miembro: miembro ?? anterior?.miembro ?? 'Yo',
+    etiqueta: etiqueta ?? anterior?.etiqueta ?? '',
+    comprobante: anterior?.comprobante ?? '',
+    meta: meta ?? anterior?.meta,
+  );
+  return transferencia
+      ? registrosTransferencia(
+          movimiento,
+          comision: comision,
+          categoriaComision: categoriaComision,
+        )
+      : [movimiento];
+}
+
+Cuenta _cuenta(List<Cuenta> cuentas, String? id) {
+  for (final c in cuentas) {
+    if (c.id == id) return c;
+  }
+  throw const FormatException('Elegí una cuenta del libro activo.');
 }

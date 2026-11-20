@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../avanzadas/presentacion/pantalla_agenda.dart';
+import '../avanzadas/presentacion/pantalla_planes.dart';
+import '../avanzadas/presentacion/pantalla_reportes.dart';
 import '../datos/repositorio_sqlite.dart';
 import '../dominio/fechas.dart';
 import '../dominio/identificador.dart';
@@ -18,6 +21,7 @@ typedef _Estado = ({
   Libro? libro,
   List<Cuenta> cuentas,
   List<Movimiento> movimientos,
+  String? errorAgenda,
 });
 
 const _tiposCuenta = [
@@ -46,15 +50,35 @@ class PantallaFinanzas extends StatefulWidget {
 class _PantallaFinanzasState extends State<PantallaFinanzas> {
   late Future<_Estado> _estado = _cargar();
   RepositorioSqlite? _repo;
+  late final AppLifecycleListener _ciclo;
+
+  @override
+  void initState() {
+    super.initState();
+    _ciclo = AppLifecycleListener(onResume: _recargar);
+  }
+
+  @override
+  void dispose() {
+    _ciclo.dispose();
+    super.dispose();
+  }
 
   Future<_Estado> _cargar() async {
     final repo = _repo ??= await widget.abrir();
+    String? errorAgenda;
+    try {
+      await repo.procesarVencidos(fechaLocal(DateTime.now()));
+    } catch (error) {
+      errorAgenda = mensajeError(error);
+    }
     final libros = await repo.libros();
     final activo = await repo.libroActivo();
     final libro =
         libros.where((l) => l.id == activo).firstOrNull ?? libros.firstOrNull;
     return (
       repo: repo,
+      errorAgenda: errorAgenda,
       libros: libros,
       libro: libro,
       cuentas: libro == null ? <Cuenta>[] : await repo.cuentas(libro.id),
@@ -394,6 +418,12 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
     }
   }
 
+  Future<void> _abrirAvanzadas(Widget pantalla) async {
+    await Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => pantalla));
+    _recargar();
+  }
+
   Widget _contenido(_Estado datos) {
     final libro = datos.libro;
     final tema = Theme.of(context);
@@ -444,6 +474,11 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
             if (libro == null)
               const MensajeInterfaz('Sin libros', Icons.menu_book_outlined),
             if (libro != null) ...[
+              if (datos.errorAgenda case final String mensaje)
+                ListTile(
+                  title: const Text('Recurrencias pendientes'),
+                  subtitle: Text(mensaje),
+                ),
               const SizedBox(height: 16),
               if (patrimonio == null)
                 const Text('Patrimonio fuera del rango admitido')
@@ -498,6 +533,48 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
                     ),
                   ),
                 ),
+              Padding(
+                padding: const EdgeInsets.only(top: 12, bottom: 4),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.bar_chart),
+                      label: const Text('Reportes'),
+                      onPressed: () => _abrirAvanzadas(
+                        PantallaReportes(
+                          libro: libro,
+                          cuentas: datos.cuentas,
+                          movimientos: datos.movimientos,
+                        ),
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.flag_outlined),
+                      label: const Text('Presupuestos y metas'),
+                      onPressed: () => _abrirAvanzadas(
+                        PantallaPlanes(
+                          libro: libro,
+                          cuentas: datos.cuentas,
+                          repo: datos.repo,
+                        ),
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.event_outlined),
+                      label: const Text('Agenda'),
+                      onPressed: () => _abrirAvanzadas(
+                        PantallaAgenda(
+                          libro: libro,
+                          cuentas: datos.cuentas,
+                          repo: datos.repo,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text('Cuentas', style: tema.textTheme.titleMedium),
