@@ -73,6 +73,8 @@ El script de compilación utiliza herramientas del SDK directamente y no requier
 
 Para conocer los flujos y reglas implementadas, consultá [Funcionamiento y guía técnica](FUNCIONAMIENTO.md). El [estado del proyecto](ESTADO.md) reúne los resultados de las pruebas y los pendientes.
 
+Las ideas para próximas etapas están registradas en [Aspectos técnicos y mejoras pendientes](MEJORAS.md).
+
 ## Contribuciones y licencia
 
 Para proponer un cambio, creá una rama, realizá y probá tus modificaciones y abrí un pull request con una descripción del comportamiento y las pruebas realizadas.
