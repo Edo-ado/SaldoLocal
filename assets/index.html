@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Saldo Local</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand"><span class="mark">S</span> Saldo Local</div>
+      <select id="books" aria-label="Libro actual"></select>
+    </header>
+    <main id="main"></main>
+    <nav id="nav"></nav>
+    <dialog id="dialog">
+      <form id="form">
+        <div class="head">
+          <h2 id="title"></h2>
+          <button type="button" id="close" aria-label="Cerrar">×</button>
+        </div>
+        <section id="fields"></section>
+        <p id="error" role="alert"></p>
+        <footer id="actions"></footer>
+      </form>
+    </dialog>
+    <script src="model.js"></script>
+    <script src="periodos.js"></script>
+    <script src="copia.js"></script>
+    <script src="organizar.js"></script>
+    <script src="movimiento.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
