@@ -38,4 +38,6 @@ Cada subissue debe especificar límites, archivos de referencia, dependencias, p
 - Para instalar como actualización, preservar `cr.lab.saldolocal`, verificar certificado y código de versión. La clave actual es de laboratorio. La estrategia de distribución requiere una decisión separada.
 - El proyecto es privado y aún carece de licencia de código abierto. Elegir licencia y visibilidad requiere decisión del titular.
 
+La [matriz de paridad](MATRIZ-PARIDAD.md) registra los flujos y la evidencia de la aplicación Android de referencia.
+
 Referencias de comportamiento y código: [estado](ESTADO.md), [funcionamiento](FUNCIONAMIENTO.md), `assets/model.js`, `assets/app.js`, `assets/copia.js`, `assets/periodos.js`, `assets/organizar.js`, `pruebas.cjs` y `src/`.
