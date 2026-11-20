@@ -1,4 +1,5 @@
 "use strict";
+// Valida la estructura y referencias de una copia antes de restaurarla.
 function validateBackup(copy) {
   function check(ok) {
     if (!ok) throw Error("Copia incompleta o incompatible.");

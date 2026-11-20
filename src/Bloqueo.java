@@ -10,6 +10,7 @@ import android.view.View;
 import android.webkit.WebView;
 import android.widget.Toast;
 
+// Controla el acceso al WebView mediante la autenticación del dispositivo.
 final class Bloqueo {
   private final Activity activity;
   private final WebView web;
@@ -39,6 +40,7 @@ final class Bloqueo {
     authenticate(!enabled(), true);
   }
 
+  // Autentica antes de mostrar el contenido o cambiar la preferencia de bloqueo.
   private void authenticate(boolean enabledAfter, boolean changing) {
     if (Build.VERSION.SDK_INT < 30 || prompting) return;
     prompting = true;

@@ -14,6 +14,7 @@ const categoryIcons = new Map(
     Ropa: "👕",
   }),
 );
+// Construye opciones seleccionables para tipos y categorías de movimientos.
 function choices(name, values, selected, style, label) {
   return (
     '<div role="group" aria-label="' +
@@ -43,6 +44,7 @@ function choices(name, values, selected, style, label) {
     "</div>"
   );
 }
+// Conecta pestañas, cuentas y calculadora del formulario de movimientos.
 function setupEntryControls(entry, old, goal) {
   const tabs = document.querySelector(".type-tabs");
   const chosen = {};

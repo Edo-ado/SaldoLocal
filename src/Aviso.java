@@ -4,7 +4,9 @@ import android.app.*;
 import android.content.*;
 import android.net.Uri;
 
+// Recibe alarmas locales y muestra las notificaciones de recordatorios.
 public class Aviso extends BroadcastReceiver {
+  // Una hora cero cancela la alarma; los ciclos se programan de forma inexacta.
   static void programar(Context context, String id, String texto, long hora, int dias) {
     Intent intent = new Intent(context, Aviso.class).setData(Uri.parse("saldo:aviso/" + Uri.encode(id)));
     intent.putExtra("texto", texto);

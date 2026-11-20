@@ -10,6 +10,7 @@ const day = (d = new Date()) =>
     String(d.getDate()).padStart(2, "0"),
   ].join("-");
 const round = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+// Crea un libro independiente con sus catálogos y colecciones iniciales.
 function makeBook(name, base = "CRC") {
   return {
     id: uid(),
@@ -33,6 +34,7 @@ function makeBook(name, base = "CRC") {
     reminders: [],
   };
 }
+// Evalúa importes y operaciones con precedencia, valida el resultado y redondea a centavos.
 function amount(expression) {
   const value = String(expression)
     .trim()
@@ -58,6 +60,7 @@ function amount(expression) {
     throw Error("El importe queda fuera del rango admitido.");
   return result;
 }
+// Calcula el saldo de una cuenta hasta la fecha indicada, incluyendo transferencias.
 function balance(book, account, until = "9999-12-31") {
   return round(
     book.entries
@@ -75,6 +78,7 @@ function balance(book, account, until = "9999-12-31") {
       ),
   );
 }
+// Convierte cuentas incluidas a moneda base y separa activos, deuda y patrimonio neto.
 function position(book, date) {
   let assets = 0,
     debt = 0;
@@ -90,6 +94,7 @@ function position(book, date) {
     net: round(assets - debt),
   };
 }
+// Valida y guarda un movimiento; una comisión se registra como gasto independiente.
 function saveEntry(book, data, id) {
   const account = book.accounts.find((a) => a.id === data.account);
   const target = book.accounts.find((a) => a.id === data.to);
@@ -144,6 +149,7 @@ function saveEntry(book, data, id) {
     });
   return entry;
 }
+// Calcula la siguiente fecha recurrente y conserva el día original cuando el mes lo permite.
 function advance(date, cycle, anchor) {
   const d = new Date(date + "T12:00:00");
   if (cycle === "Mensual") {
@@ -158,6 +164,7 @@ function advance(date, cycle, anchor) {
   } else d.setDate(d.getDate() + (cycle === "Semanal" ? 7 : 1));
   return day(d);
 }
+// Registra las ocurrencias vencidas y adelanta la próxima fecha de cada recurrencia.
 function postDue(book, today = day()) {
   for (const s of book.schedules)
     while (s.next <= today) {
@@ -173,6 +180,7 @@ function postDue(book, today = day()) {
       s.next = advance(s.next, s.cycle, s.anchor);
     }
 }
+// Lee filas CSV, incluidas celdas entre comillas y comillas escapadas.
 function parseCsv(src) {
   const rows = [];
   let row = [],

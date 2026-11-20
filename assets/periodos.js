@@ -1,3 +1,4 @@
+// Obtiene el período de presupuesto vigente y el número de períodos anteriores.
 function budgetWindow(plan, today) {
   if (!["Semanal", "Mensual"].includes(plan.repeat))
     return { start: plan.start, end: plan.end, previous: 0 };

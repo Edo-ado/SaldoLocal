@@ -9,6 +9,7 @@ import android.widget.Toast;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
+// Aloja la interfaz local y conecta el WebView con servicios de Android.
 public class Main extends Activity {
   private WebView web;
   private Bloqueo bloqueo;
@@ -39,6 +40,7 @@ public class Main extends Activity {
     setContentView(web);
     web.loadUrl("file:///android_asset/index.html");
   }
+  // Pide al usuario un destino y conserva el contenido hasta recibir la respuesta.
   @JavascriptInterface public void guardar(String name, String data) {
     runOnUiThread(() -> {
       pending = data;
@@ -51,6 +53,7 @@ public class Main extends Activity {
   @JavascriptInterface public void configurarBloqueo() { runOnUiThread(() -> bloqueo.toggle()); }
   @Override protected void onStop() { bloqueo.background(); super.onStop(); }
   @Override protected void onResume() { super.onResume(); bloqueo.resume(); }
+  // Programa o cancela un recordatorio y solicita el permiso cuando corresponde.
   @JavascriptInterface public void aviso(String id, String texto, long hora, int dias, boolean pedirPermiso) {
     runOnUiThread(() -> {
       if (pedirPermiso && android.os.Build.VERSION.SDK_INT >= 33 &&
@@ -59,6 +62,7 @@ public class Main extends Activity {
       Aviso.programar(this,id,texto,hora,dias);
     });
   }
+  // Entrega al WebView el archivo elegido o escribe la exportación solicitada.
   @Override protected void onActivityResult(int request, int result, Intent data) {
     super.onActivityResult(request,result,data);
     if (request == 10 && selected != null) {

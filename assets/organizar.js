@@ -1,4 +1,5 @@
 "use strict";
+// Describe el objetivo y la pauta de aportes de una meta.
 function goalSummary(g) {
   const value = money(g.limit, account(g.account).currency);
   if (!g.plan || g.plan === "Libre") return "Objetivo " + value;
@@ -16,6 +17,7 @@ function goalSummary(g) {
     value
   );
 }
+// Calcula la próxima fecha aplicable para un recordatorio.
 function nextReminder(r) {
   const time = new Date(r.when).getTime();
   if (!Number.isFinite(time)) throw Error("Fecha de recordatorio inválida.");
@@ -23,11 +25,13 @@ function nextReminder(r) {
   const step = r.days * 86400000;
   return time + Math.ceil((Date.now() - time) / step) * step;
 }
+// Solicita a Android la programación de un aviso local.
 function scheduleAlarm(r, request = false) {
   const time = nextReminder(r);
   if (window.Archivos && time > Date.now())
     Archivos.aviso(r.id, r.note, time, r.days, request);
 }
+// Muestra los recordatorios del libro activo.
 function reminderMenu() {
   const list = (b().reminders || [])
     .map((r) =>
@@ -48,6 +52,7 @@ function reminderMenu() {
     action("reminder", "Nuevo recordatorio", "primary"),
   );
 }
+// Solicita los datos y programa un recordatorio.
 function reminderForm() {
   openForm(
     "Nuevo recordatorio",
@@ -68,6 +73,7 @@ function reminderForm() {
     },
   );
 }
+// Confirma la eliminación y cancela el aviso correspondiente.
 function removeReminder(id) {
   openForm(
     "Quitar recordatorio",
@@ -80,6 +86,7 @@ function removeReminder(id) {
     "Quitar",
   );
 }
+// Estima el patrimonio futuro a partir del flujo de los últimos 30 días.
 function projection() {
   const start = day(new Date(Date.now() - 29 * 86400000)),
     end = day();
@@ -107,6 +114,7 @@ function projection() {
     null,
   );
 }
+// Filtra movimientos y presenta una vista previa antes de exportar.
 function previewCsv() {
   const records = dated();
   openForm(

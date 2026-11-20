@@ -120,9 +120,11 @@ const menuIcons = {
   Archivos: "📁",
 };
 const modal = $("dialog");
+// Guarda el estado completo en el almacenamiento local del WebView.
 function persist() {
   localStorage.setItem("saldo-v1", JSON.stringify(state));
 }
+// Aplica un cambio y restaura el estado anterior si ocurre un error.
 function mutate(work) {
   const before = JSON.stringify(state);
   try {
@@ -133,6 +135,7 @@ function mutate(work) {
     throw e;
   }
 }
+// Prepara el diálogo reutilizable y conecta la acción de guardado.
 function openForm(title, html, submit, label = "Guardar", extra = "") {
   $("entry-calculator")?.remove();
   modal.classList.toggle("editing", Boolean(submit));
@@ -166,6 +169,7 @@ function openForm(title, html, submit, label = "Guardar", extra = "") {
   modal.scrollTop = 0;
   $("fields").scrollTop = 0;
 }
+// Construye una sección desplegable para campos opcionales.
 function fold(title, fields, expanded = false) {
   return (
     '<details class="options-fold"' +
@@ -177,6 +181,7 @@ function fold(title, fields, expanded = false) {
     "</div></details>"
   );
 }
+// Agrupa dos campos en una fila del formulario.
 function pair(first, second) {
   return (
     '<div class="field-pair"><div>' +
@@ -186,6 +191,7 @@ function pair(first, second) {
     "</div></div>"
   );
 }
+// Construye el campo de moneda con sugerencias de códigos.
 function currencyField(label, value) {
   const codes = [
     ...new Set([value, b().base, "CRC", "USD", "EUR", "MXN", "CAD", "GBP"]),
@@ -200,6 +206,7 @@ function currencyField(label, value) {
     "</datalist>"
   );
 }
+// Cierra el diálogo activo.
 function closeModal() {
   modal.close();
   committing = null;
@@ -238,6 +245,7 @@ const sum = (rows, type) =>
       .reduce((n, e) => n + e.value * e.rate, 0),
   );
 const worth = (date) => position(b(), date).net;
+// Construye la fila visible de un movimiento.
 function entryRow(e) {
   const a = account(e.account),
     dest = account(e.to);
@@ -259,6 +267,7 @@ function entryRow(e) {
             : "↗",
   );
 }
+// Construye una tarjeta de resumen con importe y detalle.
 function summary(label, value, detail) {
   return (
     '<section class="panel"><small>' +
@@ -274,6 +283,7 @@ const periodInput = () =>
   '<input type="month" id="period" aria-label="Mes" value="' +
   esc(period) +
   '">';
+// Actualiza la pantalla activa, sus controles y los reportes visibles.
 function render() {
   const book = b();
   $("books").innerHTML =
@@ -505,6 +515,7 @@ function render() {
       };
   }
 }
+// Filtra y presenta los movimientos del período seleccionado.
 function listEntries() {
   const list = dated()
     .filter((e) =>
@@ -527,6 +538,7 @@ function listEntries() {
     list.map(entryRow).join("") ||
     '<p class="empty">Sin movimientos en este período.</p>';
 }
+// Cambia el libro activo y actualiza la vista.
 function switchBook(id) {
   mutate(() => {
     state.active = id;
@@ -544,6 +556,7 @@ $("books").onchange = (e) => {
     bookForm();
   } else switchBook(e.target.value);
 };
+// Solicita los datos para crear un libro.
 function bookForm() {
   openForm(
     "Nuevo libro",
@@ -561,16 +574,19 @@ function bookForm() {
     },
   );
 }
+// Valida y normaliza un nombre ingresado.
 function textName(s) {
   if (!s.trim()) throw Error("Escribí un nombre.");
   return s.trim();
 }
+// Valida y normaliza el código de moneda.
 function currency(s) {
   s = s.trim().toUpperCase();
   if (!/^[A-Z]{3}$/.test(s)) throw Error("Usá un código de tres letras.");
   money(0, s);
   return s;
 }
+// Abre el formulario para crear o editar una cuenta.
 function accountForm(id) {
   const a = account(id) || {
     name: "",
@@ -665,6 +681,7 @@ function accountForm(id) {
   $("f-kind").onchange = initialLabel;
   initialLabel();
 }
+// Prepara una imagen de comprobante para guardarla en el movimiento.
 async function photoData(file) {
   if (!file?.size) return "";
   if (!file.type.startsWith("image/")) throw Error("Elegí una imagen.");
@@ -677,6 +694,7 @@ async function photoData(file) {
   bitmap.close();
   return canvas.toDataURL("image/jpeg", 0.65);
 }
+// Construye y guarda ingresos, gastos, transferencias o recurrencias.
 function entryForm(id = "", mode = "", preset = "Gasto", settlement = null) {
   if (!b().accounts.length) {
     accountForm();
@@ -792,6 +810,7 @@ function entryForm(id = "", mode = "", preset = "Gasto", settlement = null) {
     for (const opt of other.options) opt.disabled = opt.value === fixed.value;
   }
 }
+// Prepara una transferencia para pagar o cobrar una cuenta de préstamo.
 function settle(id) {
   const loan = account(id);
   const other =
@@ -811,6 +830,7 @@ function settle(id) {
     to: pay ? id : other.id,
   });
 }
+// Solicita confirmación y elimina el movimiento seleccionado.
 function eraseEntry(id) {
   openForm(
     "Eliminar movimiento",
@@ -822,6 +842,7 @@ function eraseEntry(id) {
     "Eliminar",
   );
 }
+// Presenta las opciones y registros de la sección Organizar.
 function manage(name) {
   activeMenu = name;
   if (name === "Recordatorios") {
@@ -943,6 +964,7 @@ function manage(name) {
     add,
   );
 }
+// Edita los límites, fechas y filtros de un presupuesto.
 function budgetForm(id) {
   const p = b().budgets.find((x) => x.id === id) || {},
     m = day().slice(0, 7);
@@ -1007,6 +1029,7 @@ function budgetForm(id) {
     },
   );
 }
+// Solicita los datos de una meta de ahorro.
 function goalForm() {
   if (!b().accounts.length) {
     accountForm();
@@ -1040,6 +1063,7 @@ const csvKeys = [
   "tag",
   "note",
 ];
+// Envía un archivo generado al selector de guardado de Android.
 function fileOut(name, data) {
   if (window.Archivos) {
     Archivos.guardar(name, data);
@@ -1052,6 +1076,7 @@ function fileOut(name, data) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
+// Serializa los movimientos seleccionados al formato CSV propio.
 function exportCsv(selected = dated()) {
   const data = selected.map((e) => ({
     ...e,
@@ -1070,6 +1095,7 @@ function exportCsv(selected = dated()) {
       .join("\r\n"),
   );
 }
+// Solicita y valida un CSV o una copia antes de incorporarlos.
 function importForm(isBackup) {
   openForm(
     isBackup ? "Restaurar libros" : "Importar movimientos",
@@ -1240,6 +1266,7 @@ window.volver = () => {
   }
   return false;
 };
+// Actualiza los datos y la pantalla de la aplicación.
 function refresh() {
   mutate(() => {
     for (const book of state.books) {
