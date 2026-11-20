@@ -144,7 +144,7 @@ Para conocer los flujos y reglas implementadas, consultá [Funcionamiento y guí
 
 Las ideas para próximas etapas están registradas en [Aspectos técnicos y mejoras pendientes](MEJORAS.md).
 
-La secuencia y los criterios de la migración se describen en el [plan de Flutter](PLAN-FLUTTER.md). Las épicas y tareas detalladas se gestionan en Issues.
+La secuencia y los criterios de la migración se describen en el [plan de Flutter](PLAN-FLUTTER.md). Para preparar el entorno Android y ejecutar el proyecto base, seguí la [guía de Flutter](flutter_app/README.md). La [matriz de paridad](MATRIZ-PARIDAD.md) reúne la referencia para las etapas siguientes.
 
 ## Contribuciones y licencia
 
