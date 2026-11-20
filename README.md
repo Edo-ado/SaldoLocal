@@ -6,6 +6,10 @@ El proyecto está en desarrollo. Actualmente incluye categorías, miembros y eti
 
 ## Actualizaciones
 
+### 20 de noviembre de 2026 · Arquitectura y persistencia de Flutter
+
+La app Flutter abre su base SQLite y consulta los libros al iniciar. Los repositorios guardan cuentas y movimientos por libro, y registran la transferencia y su comisión en una sola transacción. La etapa incorpora migraciones de esquema y pruebas de recuperación. [Arquitectura, esquema y verificaciones](#arquitectura-y-persistencia-de-flutter) · [Épica #5](https://github.com/Edo-ado/SaldoLocal/issues/5)
+
 ### 20 de noviembre de 2026 · Preparación de la migración a Flutter
 
 Se completó la primera etapa de la migración. La aplicación WebView sirve como referencia funcional y el proyecto Flutter ya arranca en Android. [Épica #1](https://github.com/Edo-ado/SaldoLocal/issues/1) · [PR #29](https://github.com/Edo-ado/SaldoLocal/pull/29)
@@ -155,6 +159,44 @@ Para conocer los flujos y reglas implementadas, consultá [Funcionamiento y guí
 Las ideas para próximas etapas están registradas en [Aspectos técnicos y mejoras pendientes](MEJORAS.md).
 
 La secuencia y los criterios de la migración se describen en el [plan de Flutter](PLAN-FLUTTER.md). Para preparar el entorno Android y ejecutar el proyecto base, seguí la [guía de Flutter](flutter_app/README.md). La [matriz de paridad](MATRIZ-PARIDAD.md) reúne la referencia para las etapas siguientes.
+
+## Arquitectura y persistencia de Flutter
+
+### Capas y contratos
+
+La pantalla de inicio muestra el progreso de carga, los libros disponibles o el estado vacío. Cuando falla la lectura, permite reintentar. El punto de entrada abre la base privada `saldo-local.db`, construye el adaptador y entrega a la pantalla la función de lectura. Una prueba de widget puede sustituir esa función. [Punto de entrada](flutter_app/lib/main.dart)
+
+Las funcionalidades de libros y movimientos definen sus tipos y contratos en Dart. El contrato de libros crea y consulta libros y cuentas. El de movimientos recibe el libro y un conjunto de movimientos que se deben confirmar juntos. El caso de uso de transferencia construye ese conjunto y depende del contrato. El adaptador implementa ambos contratos y se encarga de SQLite. Así, las reglas financieras se pueden probar independientemente de Flutter y del dispositivo. [Libros](flutter_app/lib/libros/dominio/libros.dart) · [Movimientos](flutter_app/lib/movimientos/dominio/movimiento.dart) · [Caso de uso](flutter_app/lib/movimientos/aplicacion/guardar_transferencia.dart) · [Adaptador](flutter_app/lib/datos/repositorio_sqlite.dart)
+
+**Ejemplo de transferencia.** Con ₡29.000 en Banco y ₡5.000 en Efectivo, transferir ₡10.000 con una comisión de ₡500 produce dos registros, cada uno con su ID. La transferencia acredita Efectivo y el gasto debita Banco. Los saldos resultantes son ₡18.500 y ₡15.000. Una colisión de ID al insertar la comisión revierte ambos registros. Tras confirmar la operación, la comisión tiene vida propia y se conserva al borrar la transferencia.
+
+La aplicación rechaza una ruta de transferencia inválida o una comisión negativa con `ArgumentError`. Las restricciones de integridad generan `ConflictoDeDatos`. Otros fallos de almacenamiento se propagan al llamador. Quien reintenta una escritura conserva el ID original. Un reintento de una transferencia ya confirmada devuelve conflicto y conserva la operación anterior. Para registros nuevos se pueden generar identificadores aleatorios de 128 bits o proporcionar IDs existentes.
+
+### Esquema y decisiones de almacenamiento
+
+Se eligió SQLite por las transacciones, las claves foráneas entre registros del mismo libro y la posibilidad de migrar el esquema al abrir la base. El JSON completo del WebView depende de validaciones de la aplicación y exige reescribir el estado en cada cambio. Android usa `sqflite` 2.4.6. Las pruebas de escritorio usan `sqflite_common_ffi` 2.4.7 con archivos temporales y el mismo SQL. [Esquema ejecutable](flutter_app/lib/datos/esquema.dart) · [Versiones resueltas](flutter_app/pubspec.lock)
+
+| Versión | Tablas | Datos y relaciones |
+| --- | --- | --- |
+| 1 | `libros`, `cuentas` | Cada libro tiene moneda base. La cuenta almacena moneda, tipo, saldo inicial, tasa vigente, fecha de apertura e inclusión en patrimonio. El nombre de cuenta es único en el libro. |
+| 2 | `movimientos`, `metas` | El movimiento conserva fecha, importe, tasas usadas, importe recibido, categoría, miembro, etiqueta, nota y comprobante. Origen, destino y meta se referencian dentro del mismo libro. La meta tiene cuenta, objetivo, vencimiento y plan. |
+| 2 | `presupuestos`, `recurrencias` | El presupuesto conserva límite, fechas, filtro de categoría, repetición y acumulación. La recurrencia conserva cuentas, próxima fecha, día ancla, ciclo y una plantilla de los campos del movimiento para su futura ejecución. |
+| 2 | `catalogos`, `recordatorios`, `seleccion` | Categorías, miembros y etiquetas pertenecen a su libro. Cada recordatorio conserva mensaje, fecha, hora y repetición. Una fila opcional identifica el libro activo. |
+
+Los importes se guardan en centésimos de la moneda de la cuenta. Por ejemplo, ₡500 se representa como `50000`. Las tasas se guardan como números reales. La transferencia recibe el importe de destino ya convertido y redondeado. Las cuentas conservan la tasa vigente y los movimientos conservan su tasa histórica. El saldo se deriva del inicial y los movimientos. La etapa de núcleo financiero implementará la conversión y los flujos de edición. La extracción de `saldo-v1` del WebView corresponde a la etapa de compatibilidad Android.
+
+Al abrir una base nueva se ejecutan las migraciones en orden. Al abrir una base existente, se aplican las posteriores a su versión. SQLite mantiene la actualización en una transacción. Ante un error, la apertura falla y quedan disponibles la versión y los datos anteriores. Tras corregir la causa puede repetirse la apertura.
+
+### Verificación de la persistencia
+
+| Comando | Resultado el 20 de noviembre de 2026 |
+| --- | --- |
+| `dart format --output=none --set-exit-if-changed lib test` y `flutter analyze` desde `flutter_app` | Formato correcto y análisis sin hallazgos. |
+| `flutter test` desde `flutter_app` | Seis pruebas aprobadas. Cubren la pantalla inicial, reapertura de una base real, independencia de la comisión, reintentos concurrentes, rollback de una escritura parcial, aislamiento entre libros y recuperación de una migración fallida. |
+| `flutter build apk --debug` desde `flutter_app` | APK generado e instalado en MoneyPlusLab con Android 15. Se verificaron la creación de `saldo-local.db` y la lectura de libros después de cerrar y reabrir la app. |
+| `node pruebas.cjs` desde la raíz | Pasaron las pruebas de referencia de la app WebView. |
+
+Los casos de persistencia usan datos ficticios. La prueba de recuperación introduce deliberadamente un conflicto de esquema, comprueba que SQLite revirtió los cambios parciales y vuelve a abrir el archivo después de retirar el conflicto de prueba. [Pruebas de persistencia](flutter_app/test/persistencia_test.dart)
 
 ## Contribuciones y licencia
 
