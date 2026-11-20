@@ -8,7 +8,9 @@ import '../libros/dominio/libros.dart';
 import '../libros/dominio/saldos.dart';
 import '../movimientos/aplicacion/operar_movimientos.dart';
 import '../movimientos/dominio/movimiento.dart';
+import 'componentes.dart';
 import 'formularios.dart';
+import 'tema.dart';
 
 typedef _Estado = ({
   RepositorioSqlite repo,
@@ -186,10 +188,26 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
         anterior?.destino ?? cuentas.keys.where((c) => c != origen).firstOrNull;
     var contrapartida = contraparte;
     var fecha = anterior?.fecha ?? fechaLocal(DateTime.now());
+    var revisionFecha = 0;
+    var mostrarDetalles =
+        anterior?.nota.isNotEmpty == true ||
+        anterior?.etiqueta.isNotEmpty == true;
     var importe = anterior == null ? '' : formatearImporte(anterior.importe);
     var comision = '';
     var categoriaComision = 'Comisión';
     var categoria = anterior?.categoria ?? 'Otros';
+    final categorias = {
+      'Alimentación',
+      'Transporte',
+      'Hogar',
+      'Salario',
+      'Comisión',
+      'Otros',
+      for (final m in datos.movimientos.where(
+        (m) => m.tipo != TipoMovimiento.transferencia,
+      ))
+        if (m.categoria.isNotEmpty) m.categoria,
+    };
     var nota = anterior?.nota ?? '';
     var miembro = anterior?.miembro ?? 'Yo';
     var etiqueta = anterior?.etiqueta ?? '';
@@ -231,23 +249,94 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
                 actualizar();
               }),
           ],
-          texto('Importe o cálculo', importe, (v) => importe = v),
-          texto('Fecha (AAAA-MM-DD)', fecha, (v) => fecha = v),
+          texto(
+            'Importe o cálculo',
+            importe,
+            (v) {
+              importe = v;
+              actualizar();
+            },
+            icono: Icons.calculate_outlined,
+            ayuda: 'Ej. 1250 + 500',
+          ),
+          _VistaImporte(expresion: importe),
+          texto(
+            'Fecha (AAAA-MM-DD)',
+            fecha,
+            (v) => fecha = v,
+            clave: ValueKey(revisionFecha),
+            accesorio: IconButton(
+              tooltip: 'Elegir fecha',
+              icon: const Icon(Icons.calendar_month_outlined),
+              onPressed: () async {
+                final ahora = DateTime.now();
+                DateTime elegida = ahora;
+                try {
+                  elegida = DateTime.parse(validarFecha(fecha));
+                } on FormatException {
+                  // El calendario abre en la fecha actual si la entrada está incompleta.
+                }
+                final resultado = await showDatePicker(
+                  context: context,
+                  initialDate: elegida,
+                  firstDate: DateTime(1),
+                  lastDate: DateTime(9999, 12, 31),
+                );
+                if (resultado != null && mounted) {
+                  fecha = fechaLocal(resultado);
+                  revisionFecha++;
+                  actualizar();
+                }
+              },
+            ),
+          ),
           if (transferencia) ...[
-            texto('Comisión (opcional)', comision, (v) => comision = v),
+            texto(
+              'Comisión (opcional)',
+              comision,
+              (v) => comision = v,
+              icono: Icons.receipt_long_outlined,
+            ),
             if (prestamo == null)
-              texto(
+              categoriaSugerida(
                 'Categoría de comisión',
                 categoriaComision,
+                categorias,
                 (v) => categoriaComision = v,
               ),
           ] else
-            texto('Categoría', categoria, (v) => categoria = v),
-          texto('Nota', nota, (v) => nota = v),
-          if (prestamo == null) ...[
-            texto('Miembro', miembro, (v) => miembro = v),
-            texto('Etiqueta', etiqueta, (v) => etiqueta = v),
-          ],
+            categoriaSugerida(
+              'Categoría',
+              categoria,
+              categorias,
+              (v) => categoria = v,
+            ),
+          OutlinedButton.icon(
+            onPressed: () {
+              mostrarDetalles = !mostrarDetalles;
+              actualizar();
+            },
+            icon: Icon(mostrarDetalles ? Icons.expand_less : Icons.expand_more),
+            label: Text(mostrarDetalles ? 'Ocultar detalles' : 'Más detalles'),
+          ),
+          AnimatedSize(
+            duration: duracionInterfaz(context),
+            curve: Curves.easeInOutCubic,
+            alignment: Alignment.topCenter,
+            child: mostrarDetalles
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 12,
+                    children: [
+                      texto('Nota', nota, (v) => nota = v),
+                      if (prestamo == null) ...[
+                        texto('Miembro', miembro, (v) => miembro = v),
+                        texto('Etiqueta', etiqueta, (v) => etiqueta = v),
+                      ],
+                    ],
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
         ];
       },
       () => prestamo != null
@@ -307,6 +396,8 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
 
   Widget _contenido(_Estado datos) {
     final libro = datos.libro;
+    final tema = Theme.of(context);
+    final colores = tema.colorScheme;
     final saldo = Saldos(datos.cuentas, datos.movimientos, '9999-12-31');
     Patrimonio? patrimonio;
     try {
@@ -315,131 +406,245 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
       // Un total convertido fuera del rango no debe impedir editar las cuentas.
     }
     final porId = {for (final cuenta in datos.cuentas) cuenta.id: cuenta};
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Row(
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           children: [
-            if (libro != null)
-              Expanded(
-                child: opcion(
-                  'Libro activo',
-                  libro.id,
-                  {for (final l in datos.libros) l.id: l.nombre},
-                  (v) {
-                    if (v != null) {
-                      _accion(() => datos.repo.seleccionarLibro(v));
-                    }
-                  },
+            Row(
+              children: [
+                if (libro != null)
+                  Expanded(
+                    child: opcion(
+                      'Libro activo',
+                      libro.id,
+                      {for (final l in datos.libros) l.id: l.nombre},
+                      (v) {
+                        if (v != null) {
+                          _accion(() => datos.repo.seleccionarLibro(v));
+                        }
+                      },
+                    ),
+                  ),
+                if (libro != null)
+                  IconButton(
+                    tooltip: 'Editar libro',
+                    onPressed: () => _libro(datos, editar: libro),
+                    icon: const Icon(Icons.edit),
+                  ),
+                TextButton.icon(
+                  onPressed: () => _libro(datos),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Nuevo libro'),
+                ),
+              ],
+            ),
+            if (libro == null)
+              const MensajeInterfaz('Sin libros', Icons.menu_book_outlined),
+            if (libro != null) ...[
+              const SizedBox(height: 16),
+              if (patrimonio == null)
+                const Text('Patrimonio fuera del rango admitido')
+              else
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(22),
+                    gradient: LinearGradient(
+                      colors: [
+                        colores.primaryContainer,
+                        colores.secondaryContainer,
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 8,
+                      children: [
+                        Row(
+                          spacing: 10,
+                          children: [
+                            const IconoSuave(Icons.stacked_line_chart_rounded),
+                            Flexible(
+                              child: Text(
+                                'Patrimonio',
+                                style: tema.textTheme.titleMedium,
+                              ),
+                            ),
+                          ],
+                        ),
+                        ImporteAnimado(
+                          '${libro.moneda} ${formatearImporte(patrimonio.neto)}',
+                          estilo: tema.textTheme.headlineSmall?.copyWith(
+                            color: colores.onPrimaryContainer,
+                          ),
+                        ),
+                        Wrap(
+                          spacing: 16,
+                          runSpacing: 4,
+                          children: [
+                            Text(
+                              'Activos ${formatearImporte(patrimonio.activos)}',
+                            ),
+                            Text('Deuda ${formatearImporte(patrimonio.deuda)}'),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('Cuentas', style: tema.textTheme.titleMedium),
+                trailing: TextButton(
+                  onPressed: () => _cuenta(datos),
+                  child: const Text('Nueva cuenta'),
                 ),
               ),
-            if (libro != null)
-              IconButton(
-                tooltip: 'Editar libro',
-                onPressed: () => _libro(datos, editar: libro),
-                icon: const Icon(Icons.edit),
+              for (final c in datos.cuentas)
+                Card(
+                  child: ListTile(
+                    leading: const IconoSuave(
+                      Icons.account_balance_wallet_outlined,
+                    ),
+                    title: Text(c.nombre),
+                    subtitle: Text(
+                      '${c.moneda} ${formatearImporte(saldo.de(c.id))} · ${c.tipo}',
+                    ),
+                    onTap: () => _cuenta(datos, editar: c),
+                    trailing:
+                        (c.tipo == 'Por pagar' || c.tipo == 'Por cobrar') &&
+                            datos.cuentas.length > 1
+                        ? TextButton(
+                            onPressed: () => _movimiento(datos, prestamo: c),
+                            child: Text(
+                              c.tipo == 'Por pagar' ? 'Pagar' : 'Cobrar',
+                            ),
+                          )
+                        : null,
+                  ),
+                ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('Movimientos', style: tema.textTheme.titleMedium),
+                trailing: TextButton(
+                  onPressed: datos.cuentas.isEmpty
+                      ? null
+                      : () => _movimiento(datos),
+                  child: const Text('Nuevo movimiento'),
+                ),
               ),
-            TextButton.icon(
-              onPressed: () => _libro(datos),
-              icon: const Icon(Icons.add),
-              label: const Text('Nuevo libro'),
-            ),
+              if (datos.movimientos.isEmpty)
+                const MensajeInterfaz(
+                  'Sin movimientos',
+                  Icons.receipt_long_outlined,
+                ),
+              for (final m in datos.movimientos.reversed)
+                Card(
+                  child: ListTile(
+                    leading: switch (m.tipo) {
+                      TipoMovimiento.ingreso => IconoSuave(
+                        Icons.south_west_rounded,
+                        fondo: colores.secondaryContainer,
+                        color: colores.onSecondaryContainer,
+                      ),
+                      TipoMovimiento.gasto => IconoSuave(
+                        Icons.north_east_rounded,
+                        fondo: colores.tertiaryContainer,
+                        color: colores.onTertiaryContainer,
+                      ),
+                      TipoMovimiento.transferencia => const IconoSuave(
+                        Icons.swap_horiz_rounded,
+                      ),
+                    },
+                    title: Text(
+                      '${_tiposMovimiento[m.tipo]} · ${porId[m.cuenta]!.moneda} ${formatearImporte(m.importe)}',
+                    ),
+                    subtitle: Text(
+                      '${m.fecha} · ${m.categoria}\n'
+                      '${porId[m.cuenta]!.nombre}'
+                      '${m.destino == null ? '' : ' → ${porId[m.destino]!.nombre}'}',
+                    ),
+                    onTap: () => _movimiento(datos, anterior: m),
+                    trailing: IconButton(
+                      tooltip: 'Eliminar movimiento',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => _borrar(datos, m),
+                    ),
+                  ),
+                ),
+            ],
           ],
         ),
-        if (libro == null) const Text('Sin libros'),
-        if (libro != null) ...[
-          const SizedBox(height: 16),
-          if (patrimonio == null)
-            const Text('Patrimonio fuera del rango admitido')
-          else
-            Card(
-              child: ListTile(
-                title: Text(
-                  'Patrimonio ${libro.moneda} ${formatearImporte(patrimonio.neto)}',
-                ),
-                subtitle: Text(
-                  'Activos ${formatearImporte(patrimonio.activos)} · Deuda ${formatearImporte(patrimonio.deuda)}',
-                ),
-              ),
-            ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Cuentas'),
-            trailing: TextButton(
-              onPressed: () => _cuenta(datos),
-              child: const Text('Nueva cuenta'),
-            ),
-          ),
-          for (final c in datos.cuentas)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(c.nombre),
-              subtitle: Text(
-                '${c.moneda} ${formatearImporte(saldo.de(c.id))} · ${c.tipo}',
-              ),
-              onTap: () => _cuenta(datos, editar: c),
-              trailing:
-                  (c.tipo == 'Por pagar' || c.tipo == 'Por cobrar') &&
-                      datos.cuentas.length > 1
-                  ? TextButton(
-                      onPressed: () => _movimiento(datos, prestamo: c),
-                      child: Text(c.tipo == 'Por pagar' ? 'Pagar' : 'Cobrar'),
-                    )
-                  : null,
-            ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Movimientos'),
-            trailing: TextButton(
-              onPressed: datos.cuentas.isEmpty
-                  ? null
-                  : () => _movimiento(datos),
-              child: const Text('Nuevo movimiento'),
-            ),
-          ),
-          if (datos.movimientos.isEmpty) const Text('Sin movimientos'),
-          for (final m in datos.movimientos.reversed)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                '${_tiposMovimiento[m.tipo]} · ${porId[m.cuenta]!.moneda} ${formatearImporte(m.importe)}',
-              ),
-              subtitle: Text(
-                '${m.fecha} · ${m.categoria}\n'
-                '${porId[m.cuenta]!.nombre}'
-                '${m.destino == null ? '' : ' → ${porId[m.destino]!.nombre}'}',
-              ),
-              onTap: () => _movimiento(datos, anterior: m),
-              trailing: IconButton(
-                tooltip: 'Eliminar movimiento',
-                icon: const Icon(Icons.delete_outline),
-                onPressed: () => _borrar(datos, m),
-              ),
-            ),
-        ],
-      ],
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Saldo Local Flutter')),
-    body: FutureBuilder<_Estado>(
-      future: _estado,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return Center(
-            child: TextButton(
-              onPressed: _recargar,
-              child: const Text('No se pudieron cargar los libros. Reintentar'),
-            ),
+    body: SafeArea(
+      top: false,
+      child: FutureBuilder<_Estado>(
+        future: _estado,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
+              child: TextButton(
+                onPressed: _recargar,
+                child: const Text(
+                  'No se pudieron cargar los libros. Reintentar',
+                ),
+              ),
+            );
+          }
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return TweenAnimationBuilder<double>(
+            duration: duracionInterfaz(context),
+            tween: Tween(begin: 0, end: 1),
+            builder: (context, opacity, child) =>
+                Opacity(opacity: opacity, child: child),
+            child: _contenido(snapshot.requireData),
           );
-        }
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        return _contenido(snapshot.requireData);
-      },
+        },
+      ),
     ),
   );
+}
+
+class _VistaImporte extends StatelessWidget {
+  const _VistaImporte({required this.expresion});
+  final String expresion;
+  @override
+  Widget build(BuildContext context) {
+    final colores = Theme.of(context).colorScheme;
+    var salida = 'Escribí un importe o una operación';
+    if (expresion.trim().isNotEmpty) {
+      try {
+        salida = 'Resultado: ${formatearImporte(evaluarImporte(expresion))}';
+      } on FormatException {
+        salida = 'Revisá la operación';
+      }
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colores.secondaryContainer,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: ImporteAnimado(
+          salida,
+          estilo: TextStyle(color: colores.onSecondaryContainer),
+        ),
+      ),
+    );
+  }
 }

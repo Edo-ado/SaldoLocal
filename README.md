@@ -6,6 +6,10 @@ El proyecto está en desarrollo. Actualmente incluye categorías, miembros y eti
 
 ## Actualizaciones
 
+### 20 de noviembre de 2026 · Interfaz e identidad de Flutter
+
+Saldo Local conserva el selector de libros, el patrimonio y las listas de cuentas y movimientos en la misma pantalla. La propuesta visual usa lavanda, menta y durazno, con un calendario, vista previa del cálculo y detalles desplegables en los formularios. [Interfaz y formularios](#interfaz-e-identidad-de-flutter) · [Épica #13](https://github.com/Edo-ado/SaldoLocal/issues/13)
+
 ### 20 de noviembre de 2026 · Núcleo financiero de Flutter
 
 Flutter ya permite administrar libros y cuentas, registrar cobros y pagos de préstamos y gestionar ingresos, gastos y transferencias. La calculadora y la conversión se verifican contra la implementación WebView. [Núcleo financiero](#núcleo-financiero-de-flutter) · [Épica #9](https://github.com/Edo-ado/SaldoLocal/issues/9)
@@ -220,6 +224,21 @@ Instalá Node.js y agregalo al `PATH` para que la suite Flutter pueda ejecutar `
 | `flutter test` desde `flutter_app` | Trece pruebas aprobadas, incluida la transferencia con comisión desde la pantalla con SQLite, el cálculo de deuda, los cobros y pagos, las tasas históricas y la comparación con JavaScript. |
 | `node pruebas.cjs` desde la raíz | Pasaron las pruebas de referencia de la app WebView. |
 | `flutter build apk --debug` desde `flutter_app` | Se generó el APK de desarrollo, se instaló en MoneyPlusLab con Android 15 y se verificó el arranque y la opción Nuevo libro en la pantalla inicial. |
+
+## Interfaz e identidad de Flutter
+
+- **Identidad (#14).** La propuesta conserva el nombre Saldo Local y usa la tipografía de sistema de Material 3. El lavanda identifica las acciones y transferencias, el menta acompaña ingresos y el durazno distingue gastos. Los iconos y textos acompañan el color para que cada tipo se pueda reconocer por más de una señal. Los pares de texto y fondo de estos tres tonos tienen contrastes de 11,45:1, 8,67:1 y 7,86:1. La identidad visual queda abierta a revisión. [Tema Flutter](flutter_app/lib/presentacion/tema.dart)
+- **Pantalla principal (#15).** El selector sigue guardando el libro activo. Patrimonio, cuentas y movimientos mantienen su orden en una lista vertical. Los estados de carga, vacío y error tienen tratamiento propio. La entrada del contenido y el cambio del importe calculado usan transiciones breves.
+- **Formularios (#16).** Los formularios tienen campos espaciados, vista previa del importe, sugerencias editables de categorías y calendario. La comisión aparece para transferencias. Nota, miembro y etiqueta se pueden desplegar cuando hacen falta. Si falla el guardado, se muestran el error y los datos ingresados para corregirlos. Las transiciones personalizadas respetan la preferencia del sistema de reducir animaciones.
+
+### Verificación de la interfaz
+
+| Comando | Resultado |
+| --- | --- |
+| `dart format --output=none --set-exit-if-changed lib test` y `flutter analyze --no-pub` | Formato correcto y análisis sin hallazgos. |
+| `flutter test --no-pub` | Catorce pruebas aprobadas. Los widgets verifican el selector de libro y un formulario de transferencia de 360 × 680 con el teclado simulado. La prueba introduce un cálculo inválido, verifica que no se guarde, corrige el importe y confirma los saldos. |
+| `flutter build apk --debug --no-pub` | APK de Android compilado e instalado en MoneyPlusLab. Se verificó el arranque y la apertura del formulario de libros en el emulador. |
+| `node pruebas.cjs` | Pasaron las pruebas de referencia de la app WebView. |
 
 ## Contribuciones y licencia
 

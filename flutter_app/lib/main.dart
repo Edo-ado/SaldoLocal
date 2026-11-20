@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart';
 import 'datos/esquema.dart';
 import 'datos/repositorio_sqlite.dart';
 import 'presentacion/pantalla_finanzas.dart';
+import 'presentacion/tema.dart';
 
 Future<RepositorioSqlite> abrirFinanzas() async {
   final ruta = path.join(await getDatabasesPath(), 'saldo-local.db');
@@ -21,7 +22,7 @@ class MainApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Saldo Local Flutter',
-    theme: ThemeData(colorSchemeSeed: const Color(0xff136f63)),
+    theme: temaSaldo(),
     home: PantallaFinanzas(abrir: abrir),
   );
 }
