@@ -1,31 +1,78 @@
-# Saldo Local · punto de reanudación
+# Saldo Local
 
-**Actualizado el 20 de noviembre de 2026.** El emulador abrió con los datos conservados. Saldo Local quedó instalada con la corrección del selector de archivos y con el libro original restaurado.
+Saldo Local es una aplicación Android para registrar y consultar finanzas personales. Permite organizar movimientos en libros, llevar saldos por cuenta y revisar ingresos, gastos y transferencias. Su interfaz está en español y los datos se guardan localmente en el dispositivo.
 
-## Intercambio de archivos probado en Android
+El proyecto está en desarrollo. Actualmente incluye categorías, miembros y etiquetas, varias monedas con tasas de cambio, presupuestos, metas, movimientos recurrentes, reportes, comprobantes y opciones de exportación e importación. La copia JSON y el CSV se gestionan desde la aplicación. Usá datos de prueba mientras evaluás sus funciones.
 
-- Se exportó el CSV de noviembre desde Organizar → Archivos. Contenía Alimentación por ₡1.000, la transferencia por ₡10.000 y Comisión por ₡500. [Archivo generado](../Evidencia/movimientos-base.csv)
-- El selector inicialmente deshabilitaba el propio CSV al filtrar por tipo MIME. Se corrigió la selección para los documentos de datos. La app valida el contenido antes de importarlo.
-- Se creó EnsayoCSV con Banco ₡30.000 y Efectivo ₡5.000. Tras confirmar la vista previa de tres movimientos, las cuentas quedaron en ₡18.500 y ₡15.000 respectivamente. [Captura](../Evidencia/importacion-csv.png)
-- Se restauró la copia JSON anterior al ensayo y se volvió a exportar. Los dos archivos fueron idénticos byte por byte según SHA-256. El libro activo volvió a ser Mi libro. [Copia de prueba](../Evidencia/saldo-local-base.json) · [Captura](../Evidencia/restauracion-json.png)
+## Requisitos
 
-## Próximo punto de trabajo
+- Windows con PowerShell y Git.
+- Android Studio instalado en `C:\Program Files\Android\Android Studio`. El script usa el JDK incluido en esa instalación.
+- Android SDK en `%LOCALAPPDATA%\Android\Sdk`, con **Android SDK Build-Tools 36.0.0**, **Android SDK Platform 37** y **Android SDK Platform-Tools**. Instalalos desde SDK Manager de Android Studio. El script espera específicamente esas versiones y rutas.
+- Node.js moderno con soporte para `structuredClone` y Web Crypto para ejecutar las pruebas.
+- Un dispositivo Android 8.0 (API 26) o posterior, o un dispositivo virtual configurado desde Device Manager.
 
-Abrir el [emulador](../Abrir-Emulador.cmd) para continuar la comparación del comportamiento de los reportes históricos al cambiar la tasa de una moneda y las opciones avanzadas de presupuestos. La importación probada corresponde al esquema CSV propio de Saldo Local. Money+ muestra un esquema distinto en su vista previa.
+## Descargar y compilar
 
-## Qué quedó comprobado
+Abrí PowerShell y ejecutá:
 
-- **Money+ 6.9.0** conservó el gasto en modo avión al repetir el arranque. Al editar o borrar la transferencia, la comisión siguió como gasto independiente. El detalle por pantalla y los saldos están en el [registro del laboratorio](../Registro-MoneyPlus.md).
-- **Saldo Local 1.0** reprodujo Banco ₡18.500 y Efectivo ₡15.000 tras la transferencia y conservó los tres movimientos después del cierre forzado en modo avión. Las [capturas del emulador](../Evidencia/) documentan las pruebas.
-- Las pruebas de lógica pasaron para las operaciones contables, el cálculo de importes, los tipos de cambio, las recurrencias, el lector CSV y la validación de copias. La prueba completa con el selector de archivos de Android pasó el 20 de noviembre.
+```powershell
+git clone https://github.com/Edo-ado/SaldoLocal.git
+cd SaldoLocal
+.\Compilar.ps1
+```
 
-## Código y compilación
+El script genera y verifica `SaldoLocal.apk` en la raíz del proyecto. En la primera compilación crea una clave de laboratorio en `build/laboratorio.jks`, con credenciales de prueba. Conservá esa clave local si necesitás instalar actualizaciones sobre esa misma instalación. El directorio `build`, la clave y los APK generados están excluidos de Git.
 
-El [APK guardado](SaldoLocal.apk) corresponde al paquete `cr.lab.saldolocal`. Su SHA-256 al pausar es `2F9935C0E911B993AEA610671E96E061ABA71A914B0E8D81276F3131814CF51F`. La lógica e interfaz están en [assets](assets/) y la integración Android en [src](src/).
+La firma de laboratorio sirve para desarrollo. Una distribución requiere gestionar una clave de firma propia y protegida. Si compilás en otro equipo con una clave distinta, Android puede rechazar la actualización de una instalación anterior. Para desinstalarla primero, respaldá los datos que quieras conservar.
 
-Desde esta carpeta, `node pruebas.cjs` ejecuta las [pruebas](pruebas.cjs) y `.\Compilar.ps1` genera y verifica el APK con las herramientas instaladas en Windows. La clave de firma de laboratorio está en `build/laboratorio.jks` y permite instalar futuras actualizaciones sobre la aplicación actual.
+## Instalar y abrir
 
+Iniciá el emulador desde Device Manager o conectá un dispositivo con depuración USB habilitada. Desde la carpeta del proyecto:
 
+```powershell
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb devices
+& $adb install -r .\SaldoLocal.apk
+& $adb shell am start -n cr.lab.saldolocal/.Main
+```
 
+Si aparece más de un dispositivo, agregá `-s SERIAL` después de `$adb` en los comandos `install` y `shell`, usando el identificador mostrado por `devices`. También podés abrir **Saldo Local** desde el menú de aplicaciones del dispositivo.
 
+## Probar
 
+Ejecutá las pruebas de lógica desde la raíz:
+
+```powershell
+node pruebas.cjs
+```
+
+Para una comprobación manual, abrí la aplicación y usá valores ficticios:
+
+1. Creá o seleccioná un libro y configurá cuentas con saldo inicial.
+2. Registrá un ingreso y un gasto. Revisá los movimientos y los saldos.
+3. Registrá una transferencia entre dos cuentas e ingresá una comisión. Revisá los saldos y el gasto de comisión.
+4. Cerrá y volvé a abrir la aplicación para comprobar que conserva los datos.
+5. En **Organizar → Archivos**, probá la exportación y restauración con datos de prueba.
+
+Las pruebas automatizadas cubren lógica financiera y de archivos. La revisión visual y el comportamiento de los selectores de Android se prueban en el dispositivo.
+
+## Desarrollo
+
+La interfaz se ejecuta en un WebView de Android. Los archivos principales son:
+
+- `assets/index.html` y `assets/style.css` contienen la estructura y los estilos.
+- `assets/app.js` y los demás archivos de `assets/` implementan pantallas, formularios, operaciones y copias.
+- `src/` contiene la integración Android, incluidos la actividad principal, los avisos y el bloqueo.
+- `AndroidManifest.xml` declara la aplicación, las versiones de Android y los permisos.
+- `pruebas.cjs` contiene las pruebas de lógica.
+
+Después de modificar el código, ejecutá las pruebas, compilá con `Compilar.ps1` y reinstalá el APK con `adb install -r`. Probá los cambios en el emulador o dispositivo. Los datos se almacenan en el almacenamiento local del WebView; desinstalar la aplicación elimina sus datos locales.
+
+El script de compilación utiliza herramientas del SDK directamente y no requiere Gradle. Si Android Studio o el SDK están en otra ubicación, ajustá las rutas al comienzo de `Compilar.ps1` para tu entorno.
+
+## Contribuciones y licencia
+
+Para proponer un cambio, creá una rama, realizá y probá tus modificaciones y abrí un pull request con una descripción del comportamiento y las pruebas realizadas.
+
+El repositorio todavía no contiene una licencia de código abierto. Antes de reutilizar o redistribuir el código, consultá al titular sobre los permisos aplicables.
