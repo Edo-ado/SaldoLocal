@@ -1,6 +1,6 @@
 # Saldo Local Flutter
 
-Proyecto Android de laboratorio iniciado en la [épica #1](https://github.com/Edo-ado/SaldoLocal/issues/1). La pantalla de inicio sirve para verificar que la base Flutter arranca. El paquete `cr.lab.saldolocal_flutter` permite instalarla junto a la versión WebView `cr.lab.saldolocal`. La [matriz de paridad](../MATRIZ-PARIDAD.md) describe los comportamientos que se migrarán en las etapas siguientes.
+Proyecto Android de laboratorio iniciado en la [épica #1](https://github.com/Edo-ado/SaldoLocal/issues/1). La pantalla de inicio administra libros, cuentas y movimientos. La arquitectura y las verificaciones se registran en el [README del repositorio](../README.md#núcleo-financiero-de-flutter). El paquete `cr.lab.saldolocal_flutter` permite instalarla junto a la versión WebView `cr.lab.saldolocal`. La [matriz de paridad](../MATRIZ-PARIDAD.md) describe los comportamientos que se migrarán en las etapas siguientes.
 
 ## Preparar el entorno Android
 
@@ -11,7 +11,7 @@ Proyecto Android de laboratorio iniciado en la [épica #1](https://github.com/Ed
 
 ## Verificar y ejecutar
 
-Desde la raíz del repositorio, entrá a `flutter_app`.
+Desde la raíz del repositorio, entrá a `flutter_app`. La prueba de paridad requiere Node.js en el `PATH` para ejecutar el modelo de referencia WebView.
 
 ```text
 flutter --version

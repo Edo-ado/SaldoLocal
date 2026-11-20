@@ -4,60 +4,24 @@ import 'package:sqflite/sqflite.dart';
 
 import 'datos/esquema.dart';
 import 'datos/repositorio_sqlite.dart';
-import 'libros/dominio/libros.dart';
+import 'presentacion/pantalla_finanzas.dart';
 
-Future<List<Libro>> cargarLibros() async {
+Future<RepositorioSqlite> abrirFinanzas() async {
   final ruta = path.join(await getDatabasesPath(), 'saldo-local.db');
   final db = await abrirBase(databaseFactory, ruta);
-  return RepositorioSqlite(db).libros();
+  return RepositorioSqlite(db);
 }
 
-void main() => runApp(MainApp(cargar: cargarLibros));
+void main() => runApp(const MainApp());
 
-class MainApp extends StatefulWidget {
-  const MainApp({super.key, required this.cargar});
-  final Future<List<Libro>> Function() cargar;
-  @override
-  State<MainApp> createState() => _MainAppState();
-}
+class MainApp extends StatelessWidget {
+  const MainApp({super.key, this.abrir = abrirFinanzas});
+  final Future<RepositorioSqlite> Function() abrir;
 
-class _MainAppState extends State<MainApp> {
-  late Future<List<Libro>> libros = widget.cargar();
   @override
   Widget build(BuildContext context) => MaterialApp(
-    home: Scaffold(
-      appBar: AppBar(title: const Text('Saldo Local Flutter')),
-      body: FutureBuilder<List<Libro>>(
-        future: libros,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(
-              child: TextButton(
-                onPressed: () => setState(() => libros = widget.cargar()),
-                child: const Text(
-                  'No se pudieron cargar los libros. Reintentar',
-                ),
-              ),
-            );
-          }
-          if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          final disponibles = snapshot.requireData;
-          if (disponibles.isEmpty) {
-            return const Center(child: Text('Sin libros'));
-          }
-          return ListView(
-            children: [
-              for (final libro in disponibles)
-                ListTile(
-                  title: Text(libro.nombre),
-                  subtitle: Text(libro.moneda),
-                ),
-            ],
-          );
-        },
-      ),
-    ),
+    title: 'Saldo Local Flutter',
+    theme: ThemeData(colorSchemeSeed: const Color(0xff136f63)),
+    home: PantallaFinanzas(abrir: abrir),
   );
 }
