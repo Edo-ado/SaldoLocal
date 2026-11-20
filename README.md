@@ -4,6 +4,16 @@ Saldo Local es una aplicación Android para registrar y consultar finanzas perso
 
 El proyecto está en desarrollo. Actualmente incluye categorías, miembros y etiquetas, varias monedas con tasas de cambio, presupuestos, metas, movimientos recurrentes, reportes, comprobantes y opciones de exportación e importación. La copia JSON y el CSV se gestionan desde la aplicación. Usá datos de prueba mientras evaluás sus funciones.
 
+## Actualizaciones
+
+### 20 de noviembre de 2026 · Preparación de la migración a Flutter
+
+Se completó la primera etapa de la migración. La aplicación WebView sirve como referencia funcional y el proyecto Flutter ya arranca en Android. [Épica #1](https://github.com/Edo-ado/SaldoLocal/issues/1) · [PR #29](https://github.com/Edo-ado/SaldoLocal/pull/29)
+
+- **Inventario (#2).** Se registraron las entradas, los resultados esperados, la evidencia y las verificaciones pendientes de los flujos financieros, los archivos y las funciones de Android. [Matriz de paridad](MATRIZ-PARIDAD.md)
+- **Entorno Android (#3).** Se fijó Flutter 3.47.5 estable con Dart 3.13.4. Se instaló el NDK 28.2.13676358 y se verificaron las herramientas, las licencias y la conexión al emulador. [Guía del entorno](flutter_app/README.md)
+- **Proyecto Flutter (#4).** Se creó la pantalla inicial en `flutter_app`. Pasaron el formato, el análisis estático y la prueba de la pantalla. Se generó el APK de desarrollo, se recompiló la app WebView y pasaron sus pruebas de lógica. Ambas aplicaciones se instalaron y abrieron en MoneyPlusLab con Android 15. [Resultados de verificación](flutter_app/README.md#verificación-del-20-de-noviembre-de-2026)
+
 ## Guía de preparación para colaboradores y asistentes de IA
 
 Esta guía prepara el proyecto en **Windows**. Un asistente puede ejecutar los comandos en orden, comprobar cada resultado y corregir rutas o dependencias faltantes antes de continuar. Conservá los cambios locales existentes y usá datos ficticios en las pruebas. La configuración de otro sistema operativo requiere adaptar la compilación.
