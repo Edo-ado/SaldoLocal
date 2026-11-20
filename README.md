@@ -4,6 +4,75 @@ Saldo Local es una aplicación Android para registrar y consultar finanzas perso
 
 El proyecto está en desarrollo. Actualmente incluye categorías, miembros y etiquetas, varias monedas con tasas de cambio, presupuestos, metas, movimientos recurrentes, reportes, comprobantes y opciones de exportación e importación. La copia JSON y el CSV se gestionan desde la aplicación. Usá datos de prueba mientras evaluás sus funciones.
 
+## Guía de preparación para colaboradores y asistentes de IA
+
+Esta guía prepara el proyecto en **Windows**. Un asistente puede ejecutar los comandos en orden, comprobar cada resultado y corregir rutas o dependencias faltantes antes de continuar. Conservá los cambios locales existentes y usá datos ficticios en las pruebas. La configuración de otro sistema operativo requiere adaptar la compilación.
+
+1. **Obtener acceso y código.** El repositorio es privado mientras el titular no cambie su visibilidad. Confirmá que tu cuenta tiene acceso y que Git está autenticado. Si ya tenés una copia, ubicáte en su raíz y revisá `git status --short --branch` antes de modificar archivos. En caso contrario:
+
+   ```powershell
+   git clone https://github.com/Edo-ado/SaldoLocal.git
+   cd SaldoLocal
+   git status --short --branch
+   ```
+
+2. **Comprobar herramientas.** Ejecutá los comandos siguientes en PowerShell. El script de compilación usa rutas concretas, aunque el SDK o Java también estén disponibles en otras ubicaciones.
+
+   ```powershell
+   git --version
+   node --version
+   & 'C:\Program Files\Android\Android Studio\jbr\bin\java.exe' -version
+   Test-Path "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+   Test-Path "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.0.0\aapt2.exe"
+   Test-Path "$env:LOCALAPPDATA\Android\Sdk\platforms\android-37.0\android.jar"
+   ```
+
+   Se comprobó el proyecto con Node.js 24. Si faltan Git, Node.js o Android Studio, instalalos desde sus distribuidores oficiales. En Windows también podés usar `winget install --id Git.Git -e`, `winget install --id OpenJS.NodeJS.LTS -e` y `winget install --id Google.AndroidStudio -e`. Abrí una terminal nueva después de instalarlos. Android Studio debe completar su configuración inicial para que su JDK y SDK estén disponibles.
+
+3. **Instalar componentes Android faltantes.** En Android Studio abrí **Tools → SDK Manager**. En **SDK Platforms**, instalá Android API 37. En **SDK Tools**, activá **Show Package Details** e instalá Android SDK Build-Tools 36.0.0, Android SDK Platform-Tools y Android SDK Command-line Tools. Para usar un emulador, instalá también Android Emulator y una imagen de sistema compatible desde SDK Manager. Aceptá las licencias que presente el instalador.
+
+   Si ya está disponible `sdkmanager`, estos comandos instalan los componentes de compilación en la ruta esperada:
+
+   ```powershell
+   $sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
+   $sdkmanager = Join-Path $sdk 'cmdline-tools\latest\bin\sdkmanager.bat'
+   $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
+   & $sdkmanager --sdk_root=$sdk --licenses
+   & $sdkmanager --sdk_root=$sdk 'platform-tools' 'build-tools;36.0.0' 'platforms;android-37.0'
+   ```
+
+   El comando de licencias puede requerir interacción. Si `sdkmanager.bat` no existe, instalá primero las herramientas de línea de comandos desde SDK Manager. Si alguna ruta de instalación difiere, ajustá las variables al comienzo de `Compilar.ps1` para tu entorno y evitá incluir cambios locales de rutas en una contribución.
+
+4. **Probar y compilar.** Desde la raíz del repositorio:
+
+   ```powershell
+   node pruebas.cjs
+   .\Compilar.ps1
+   Test-Path .\SaldoLocal.apk
+   ```
+
+   Las pruebas deben terminar con `Pruebas aprobadas` y el último comando debe devolver `True`. El script verifica la firma del APK durante la compilación. Si PowerShell bloquea el script por su política de ejecución, usá `powershell -ExecutionPolicy Bypass -File .\Compilar.ps1` para esa ejecución.
+
+5. **Preparar un dispositivo y comprobar la app.** Creá e iniciá un dispositivo virtual con Device Manager de Android Studio o conectá un Android con depuración USB autorizada. Para un entorno dedicado, creá un AVD propio con Android 8.0 o posterior. Esperá a que termine de iniciar y ejecutá:
+
+   ```powershell
+   $adb = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'
+   & $adb devices -l
+   ```
+
+   Elegí el identificador del dispositivo de prueba cuyo estado sea `device` y sustituí el ejemplo siguiente. No supongás que un número de emulador corresponde siempre al mismo AVD.
+
+   ```powershell
+   $serial = 'emulator-5554'
+   & $adb -s $serial emu avd name  # Solo si es un emulador.
+   & $adb -s $serial install -r .\SaldoLocal.apk
+   & $adb -s $serial shell am start -W -n cr.lab.saldolocal/.Main
+   ```
+
+   Revisá el nombre del AVD antes de instalar. En un dispositivo físico, confirmá su identidad con `devices -l`. Si aparece `unauthorized`, autorizá la depuración en el dispositivo. Si `install -r` informa incompatibilidad de firma, conservá o exportá los datos y resolvé la firma antes de desinstalar la app existente.
+
+6. **Registrar el resultado.** Ejecutá la comprobación manual de la sección **Probar** y comunicá las versiones, pruebas realizadas y cualquier paso pendiente o bloqueado. Al hacer cambios, actualizá la documentación y los comentarios pertinentes, ejecutá las pruebas y compilá antes de abrir un pull request. No incluyás claves, APK generados ni datos personales.
+
 ## Requisitos
 
 - Windows con PowerShell y Git.
