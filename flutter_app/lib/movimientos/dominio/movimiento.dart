@@ -1,3 +1,5 @@
+import '../../libros/dominio/libros.dart';
+
 enum TipoMovimiento { ingreso, gasto, transferencia }
 
 class Movimiento {
@@ -42,4 +44,13 @@ abstract interface class RepositorioMovimientos {
   /// Inserta el conjunto completo o revierte todas sus filas.
   Future<void> agregar(String libro, List<Movimiento> movimientos);
   Future<List<Movimiento>> movimientos(String libro);
+
+  /// Lee las tasas y el registro anterior dentro de la misma transacción.
+  /// El primer elemento reemplaza el movimiento editado, si corresponde.
+  Future<void> guardarMovimiento(
+    String libro,
+    String? editar,
+    List<Movimiento> Function(List<Cuenta>, Movimiento?) preparar,
+  );
+  Future<void> borrarMovimiento(String libro, String id);
 }

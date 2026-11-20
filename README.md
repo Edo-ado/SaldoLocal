@@ -6,6 +6,10 @@ El proyecto está en desarrollo. Actualmente incluye categorías, miembros y eti
 
 ## Actualizaciones
 
+### 20 de noviembre de 2026 · Núcleo financiero de Flutter
+
+Flutter ya permite administrar libros y cuentas, registrar cobros y pagos de préstamos y gestionar ingresos, gastos y transferencias. La calculadora y la conversión se verifican contra la implementación WebView. [Núcleo financiero](#núcleo-financiero-de-flutter) · [Épica #9](https://github.com/Edo-ado/SaldoLocal/issues/9)
+
 ### 20 de noviembre de 2026 · Arquitectura y persistencia de Flutter
 
 La app Flutter abre su base SQLite y consulta los libros al iniciar. Los repositorios guardan cuentas y movimientos por libro, y registran la transferencia y su comisión en una sola transacción. La etapa incorpora migraciones de esquema y pruebas de recuperación. [Arquitectura, esquema y verificaciones](#arquitectura-y-persistencia-de-flutter) · [Épica #5](https://github.com/Edo-ado/SaldoLocal/issues/5)
@@ -197,6 +201,25 @@ Al abrir una base nueva se ejecutan las migraciones en orden. Al abrir una base 
 | `node pruebas.cjs` desde la raíz | Pasaron las pruebas de referencia de la app WebView. |
 
 Los casos de persistencia usan datos ficticios. La prueba de recuperación introduce deliberadamente un conflicto de esquema, comprueba que SQLite revirtió los cambios parciales y vuelve a abrir el archivo después de retirar el conflicto de prueba. [Pruebas de persistencia](flutter_app/test/persistencia_test.dart)
+
+## Núcleo financiero de Flutter
+
+- **Libros y cuentas (#10).** Creá un libro para elegir su moneda base. El selector conserva el libro activo al reabrir Flutter. Para editar, usá el lápiz del libro o tocá el nombre de una cuenta. El nombre del libro es editable y la moneda base se fija al crearlo. El patrimonio aplica las tasas vigentes de las cuentas incluidas y separa activos de deuda. Pagar y cobrar se registran como transferencias entre la cuenta de préstamo y la contrapartida.
+- **Movimientos y comisión (#11).** Usá **Nuevo movimiento** para registrar un ingreso, un gasto o una transferencia. Tocá un movimiento para editarlo o usá el icono de eliminar. Con Banco en ₡29.000 y Efectivo en ₡5.000, una transferencia de ₡10.000 con comisión de ₡500 deja ₡18.500 y ₡15.000. Si editás la transferencia a ₡8.000, quedan ₡20.500 y ₡13.000. Al eliminarla, quedan ₡28.500 y ₡5.000. La comisión sigue registrada en ambos pasos.
+- **Importes, tasas y fechas (#12).** El importe se guarda en centésimos. El formulario acepta coma o punto decimal y operaciones con la misma precedencia que el calculador WebView. Los empates de redondeo se resuelven hacia el valor superior. La transferencia convierte con las tasas de origen y destino. Si una cuenta se conserva al editar el movimiento, se conserva su tasa histórica. La corrección deliberada frente a JavaScript es que Flutter rechaza fechas de calendario inexistentes, como `2026-02-30`. [Comparación con JavaScript](flutter_app/test/paridad_financiera_test.dart)
+
+Las tasas se actualizan juntas para las cuentas de la misma moneda en un solo libro. El cambio de moneda de una cuenta queda bloqueado cuando tiene movimientos o metas. La escritura de un movimiento y de una comisión adicional queda en una sola transacción de SQLite. El cálculo de saldos admite una fecha de corte inclusiva y la pantalla de cuentas muestra el total del libro, como en WebView.
+
+### Verificación del núcleo financiero
+
+Instalá Node.js y agregalo al `PATH` para que la suite Flutter pueda ejecutar `assets/model.js` durante la comparación.
+
+| Comando | Resultado |
+| --- | --- |
+| `dart format --output=none --set-exit-if-changed lib test` y `flutter analyze` desde `flutter_app` | Formato correcto y análisis sin hallazgos. |
+| `flutter test` desde `flutter_app` | Trece pruebas aprobadas, incluida la transferencia con comisión desde la pantalla con SQLite, el cálculo de deuda, los cobros y pagos, las tasas históricas y la comparación con JavaScript. |
+| `node pruebas.cjs` desde la raíz | Pasaron las pruebas de referencia de la app WebView. |
+| `flutter build apk --debug` desde `flutter_app` | Se generó el APK de desarrollo, se instaló en MoneyPlusLab con Android 15 y se verificó el arranque y la opción Nuevo libro en la pantalla inicial. |
 
 ## Contribuciones y licencia
 
