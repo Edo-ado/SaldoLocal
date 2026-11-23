@@ -42,6 +42,42 @@ const _tiposCuenta = [
   'Por pagar',
 ];
 
+const _pestanas = [
+  ('▤', 'Movimientos'),
+  ('▰', 'Cuentas'),
+  ('◔', 'Reportes'),
+  ('⊞', 'Organizar'),
+];
+
+/// Opciones del menú Organizar y la pantalla que abre cada una.
+const _menuOrganizar = [
+  ('📚', 'Libros'),
+  ('🧮', 'Presupuestos'),
+  ('🎯', 'Metas'),
+  ('🔁', 'Recurrencias'),
+  ('🗂️', 'Categorías'),
+  ('👥', 'Miembros'),
+  ('🏷️', 'Etiquetas'),
+  ('⏰', 'Recordatorios'),
+  ('🔭', 'Proyección'),
+  ('📁', 'Archivos'),
+];
+
+const _fondosBaldosa = [
+  Color(0xFFFFE6CA),
+  Color(0xFFDCF4EF),
+  Color(0xFFFFDFEA),
+];
+
+(Color, Color) _acentoTipo(TipoMovimiento tipo) => switch (tipo) {
+  TipoMovimiento.gasto => (const Color(0xFF7F39B6), const Color(0xFFF4E7FB)),
+  TipoMovimiento.ingreso => (const Color(0xFF126D65), const Color(0xFFDDF5EE)),
+  TipoMovimiento.transferencia => (
+    const Color(0xFF5845A8),
+    const Color(0xFFEEEBFF),
+  ),
+};
+
 class PantallaFinanzas extends StatefulWidget {
   const PantallaFinanzas({super.key, required this.abrir});
   final Future<RepositorioSqlite> Function() abrir;
@@ -57,6 +93,7 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
   String? _libroActividad;
   String _mes = '';
   String _busqueda = '';
+  int _pestana = 0;
 
   @override
   void initState() {
@@ -132,7 +169,57 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
           ? datos.repo.crearLibro((id: id, nombre: nombre, moneda: moneda))
           : datos.repo.renombrarLibro(id, nombre),
     );
-    if (cambio) _recargar();
+    if (cambio) {
+      // Igual que la primera versión: un libro nuevo abre en Cuentas.
+      if (editar == null) _pestana = 1;
+      _recargar();
+    }
+  }
+
+  Future<void> _libros(_Estado datos) async {
+    await showDialog<void>(
+      context: context,
+      builder: (contexto) => AlertDialog(
+        title: const Text('Libros'),
+        scrollable: true,
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final l in datos.libros)
+                FilaSaldo(
+                  icono: '📚',
+                  titulo: l.nombre,
+                  detalle: l.moneda,
+                  monto: l.id == datos.libro?.id ? 'Activo' : '',
+                  alTocar: () {
+                    Navigator.pop(contexto);
+                    _accion(() => datos.repo.seleccionarLibro(l.id));
+                  },
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          if (datos.libro != null)
+            TextButton(
+              onPressed: () {
+                Navigator.pop(contexto);
+                _libro(datos, editar: datos.libro);
+              },
+              child: const Text('Editar libro'),
+            ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(contexto);
+              _libro(datos);
+            },
+            child: const Text('Nuevo libro'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _cuenta(_Estado datos, {Cuenta? editar}) async {
@@ -144,6 +231,10 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
     var inicial = formatearImporte(editar?.saldoInicial ?? 0);
     var tasa = (editar?.tasa ?? 1).toString();
     var incluir = editar?.incluir ?? true;
+    final liquidable =
+        editar != null &&
+        (editar.tipo == 'Por pagar' || editar.tipo == 'Por cobrar') &&
+        datos.cuentas.length > 1;
     final cambio = await formulario(
       context,
       editar == null ? 'Nueva cuenta' : 'Editar cuenta',
@@ -188,6 +279,17 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
             ? datos.repo.crearCuenta(libro.id, cuenta)
             : datos.repo.editarCuenta(libro.id, cuenta);
       },
+      extra: liquidable
+          ? (contexto) => TextButton(
+              onPressed: () {
+                Navigator.pop(contexto, false);
+                _movimiento(datos, prestamo: editar);
+              },
+              child: Text(
+                editar.tipo == 'Por pagar' ? 'Pagar deuda' : 'Registrar cobro',
+              ),
+            )
+          : null,
     );
     if (cambio) _recargar();
   }
@@ -196,6 +298,7 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
     _Estado datos, {
     Movimiento? anterior,
     Cuenta? prestamo,
+    TipoMovimiento? tipoInicial,
   }) async {
     final libro = datos.libro!;
     final servicio = OperarMovimientos(datos.repo);
@@ -215,7 +318,7 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
             .firstOrNull
             ?.id ??
         opciones.keys.first;
-    var tipo = anterior?.tipo ?? TipoMovimiento.gasto;
+    var tipo = anterior?.tipo ?? tipoInicial ?? TipoMovimiento.gasto;
     var origen = anterior?.cuenta ?? cuentas.keys.first;
     var destino =
         anterior?.destino ?? cuentas.keys.where((c) => c != origen).firstOrNull;
@@ -227,6 +330,7 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
         anterior?.etiqueta.isNotEmpty == true ||
         anterior?.comprobante.isNotEmpty == true;
     var importe = anterior == null ? '' : formatearImporte(anterior.importe);
+    final controlImporte = TextEditingController(text: importe);
     var comision = '';
     var categoriaComision = 'Comisión';
     var categoria = anterior?.categoria ?? 'Otros';
@@ -252,7 +356,7 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
         : switch (prestamo?.tipo) {
             'Por pagar' => 'Pagar deuda',
             'Por cobrar' => 'Registrar cobro',
-            _ => 'Nuevo movimiento',
+            _ => 'Registrar movimiento',
           };
     final cambio = await formulario(
       context,
@@ -260,6 +364,9 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
       (actualizar) {
         final transferencia =
             prestamo != null || tipo == TipoMovimiento.transferencia;
+        final (acento, suave) = _acentoTipo(
+          prestamo != null ? TipoMovimiento.transferencia : tipo,
+        );
         return [
           if (prestamo != null)
             opcion('Contrapartida', contrapartida, opciones, (v) {
@@ -268,34 +375,67 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
             })
           else ...[
             if (anterior == null)
-              opcion('Tipo de movimiento', tipo, nombresMovimiento, (v) {
-                tipo = v!;
+              pestanasTipo(nombresMovimiento, tipo, (v) {
+                tipo = v;
                 actualizar();
-              }),
-            opcion('Cuenta', origen, cuentas, (v) {
-              origen = v!;
-              if (origen == destino) {
-                destino = cuentas.keys.where((c) => c != origen).firstOrNull;
-              }
-              actualizar();
-            }),
-            if (transferencia)
-              opcion('Destino', destino, {...cuentas}..remove(origen), (v) {
-                destino = v;
-                actualizar();
-              }),
+              }, acento),
+            if (!transferencia)
+              categoriasGrid(
+                {...categorias, categoria},
+                categoria,
+                (v) {
+                  categoria = v;
+                  actualizar();
+                },
+                acento,
+                suave,
+              ),
+            Container(
+              padding: transferencia ? const EdgeInsets.all(8) : null,
+              decoration: BoxDecoration(
+                color: transferencia ? suave : null,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                spacing: 8,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: opcion('Cuenta', origen, cuentas, (v) {
+                      origen = v!;
+                      if (origen == destino) {
+                        destino = cuentas.keys
+                            .where((c) => c != origen)
+                            .firstOrNull;
+                      }
+                      actualizar();
+                    }),
+                  ),
+                  if (transferencia) ...[
+                    Text(
+                      '→',
+                      style: TextStyle(
+                        color: acento,
+                        fontSize: 21,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Expanded(
+                      child: opcion(
+                        'Destino',
+                        destino,
+                        {...cuentas}..remove(origen),
+                        (v) {
+                          destino = v;
+                          actualizar();
+                        },
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ],
-          texto(
-            'Importe o cálculo',
-            importe,
-            (v) {
-              importe = v;
-              actualizar();
-            },
-            icono: Icons.calculate_outlined,
-            ayuda: 'Ej. 1250 + 500',
-          ),
-          _VistaImporte(expresion: importe),
           texto(
             'Fecha (AAAA-MM-DD)',
             fecha,
@@ -340,13 +480,7 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
                 categorias,
                 (v) => categoriaComision = v,
               ),
-          ] else
-            categoriaSugerida(
-              'Categoría',
-              categoria,
-              categorias,
-              (v) => categoria = v,
-            ),
+          ],
           OutlinedButton.icon(
             onPressed: () {
               mostrarDetalles = !mostrarDetalles;
@@ -387,6 +521,47 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
                   )
                 : const SizedBox(width: double.infinity),
           ),
+          // Panel de importe con teclado, al pie como en la primera versión.
+          Container(
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+            decoration: BoxDecoration(
+              color: suave,
+              borderRadius: BorderRadius.circular(14),
+              border: Border(top: BorderSide(color: acento, width: 2)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                TextField(
+                  controller: controlImporte,
+                  keyboardType: TextInputType.none,
+                  textAlign: TextAlign.end,
+                  style: const TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Importe o cálculo',
+                    hintText: '0',
+                  ),
+                  onChanged: (v) {
+                    importe = v;
+                    actualizar();
+                  },
+                ),
+                _VistaImporte(expresion: importe),
+                TecladoImporte(
+                  controlador: controlImporte,
+                  acento: acento,
+                  alCambiar: () {
+                    importe = controlImporte.text;
+                    actualizar();
+                  },
+                ),
+              ],
+            ),
+          ),
         ];
       },
       () => prestamo != null
@@ -417,7 +592,18 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
               miembro: miembro,
               etiqueta: etiqueta,
             ),
+      extra: anterior == null
+          ? null
+          : (contexto) => TextButton(
+              style: TextButton.styleFrom(foregroundColor: rosaSaldo),
+              onPressed: () {
+                Navigator.pop(contexto, false);
+                _borrar(datos, anterior);
+              },
+              child: const Text('Eliminar'),
+            ),
     );
+    controlImporte.dispose();
     if (cambio) _recargar();
   }
 
@@ -452,10 +638,110 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
     _recargar();
   }
 
-  Widget _contenido(_Estado datos) {
-    final libro = datos.libro;
-    if (_libroActividad != libro?.id) {
-      _libroActividad = libro?.id;
+  Future<void> _abrirMenu(_Estado datos, String nombre) {
+    final libro = datos.libro!;
+    return switch (nombre) {
+      'Libros' => _libros(datos),
+      'Presupuestos' || 'Metas' => _abrirAvanzadas(
+        PantallaPlanes(libro: libro, cuentas: datos.cuentas, repo: datos.repo),
+      ),
+      'Recurrencias' || 'Recordatorios' => _abrirAvanzadas(
+        PantallaAgenda(libro: libro, cuentas: datos.cuentas, repo: datos.repo),
+      ),
+      'Categorías' || 'Miembros' || 'Etiquetas' => _abrirAvanzadas(
+        PantallaCatalogos(repo: datos.repo, libro: libro.id),
+      ),
+      'Proyección' => _abrirAvanzadas(
+        PantallaReportes(
+          libro: libro,
+          cuentas: datos.cuentas,
+          movimientos: datos.movimientos,
+        ),
+      ),
+      _ => _abrirAvanzadas(PantallaArchivos(repo: datos.repo, libro: libro)),
+    };
+  }
+
+  Widget _titulo(String texto, {Widget? derecha}) => Padding(
+    padding: const EdgeInsets.only(bottom: 13),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Flexible(
+          child: Text(
+            texto,
+            style: Theme.of(context).textTheme.headlineMedium
+                ?.copyWith(fontSize: 28, height: 1.15),
+          ),
+        ),
+        ?derecha,
+      ],
+    ),
+  );
+
+  Widget _subtitulo(String texto, {Widget? derecha}) => Padding(
+    padding: const EdgeInsets.only(top: 4, bottom: 6),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Flexible(
+          child: Text(texto, style: Theme.of(context).textTheme.titleLarge),
+        ),
+        ?derecha,
+      ],
+    ),
+  );
+
+  Widget _accionRapida(
+    _Estado datos,
+    String icono,
+    String nombre,
+    TipoMovimiento tipo,
+    Color fondo,
+    Color color,
+  ) => Expanded(
+    child: Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => datos.cuentas.isEmpty
+            ? _cuenta(datos)
+            : _movimiento(datos, tipoInicial: tipo),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 3),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: lineaSaldo),
+          ),
+          child: Column(
+            spacing: 5,
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: fondo,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Text(
+                  icono,
+                  style: TextStyle(color: color, fontSize: 23),
+                ),
+              ),
+              Text(nombre, style: const TextStyle(fontWeight: FontWeight.w600)),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _pestanaMovimientos(_Estado datos) {
+    final libro = datos.libro!;
+    if (_libroActividad != libro.id) {
+      _libroActividad = libro.id;
       _mes = fechaLocal(DateTime.now()).substring(0, 7);
       _busqueda = '';
     }
@@ -469,8 +755,152 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
       datos.cuentas,
       busqueda: _busqueda,
     );
-    final tema = Theme.of(context);
-    final colores = tema.colorScheme;
+    final porId = {for (final cuenta in datos.cuentas) cuenta.id: cuenta};
+    String dinero(int v) => '${libro.moneda} ${formatearImporte(v)}';
+    Widget panel;
+    try {
+      final ingresos = totalBase(periodo, TipoMovimiento.ingreso);
+      final gastos = totalBase(periodo, TipoMovimiento.gasto);
+      panel = PanelSaldo(
+        etiqueta: 'Balance del período',
+        importe: dinero(ingresos - gastos),
+        divisiones: [
+          ('↙ Ingresos', dinero(ingresos)),
+          ('↗ Gastos', dinero(gastos)),
+        ],
+      );
+    } on FormatException {
+      panel = const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: Text('Los totales del período exceden el rango admitido.'),
+      );
+    }
+    return [
+      if (datos.repo.avisoMigracion case final String aviso)
+        ListTile(leading: const Icon(Icons.info_outline), title: Text(aviso)),
+      if (datos.errorAgenda case final String mensaje)
+        ListTile(
+          title: const Text('Recurrencias pendientes'),
+          subtitle: Text(mensaje),
+        ),
+      _titulo(
+        'Movimientos',
+        derecha: SizedBox(
+          width: 150,
+          child: Column(
+            key: ValueKey(libro.id),
+            children: [
+              texto(
+                'Mes (AAAA-MM)',
+                _mes,
+                (v) => setState(() {
+                  _mes = v;
+                }),
+              ),
+            ],
+          ),
+        ),
+      ),
+      panel,
+      Padding(
+        padding: const EdgeInsets.only(bottom: 20),
+        child: Row(
+          spacing: 8,
+          children: [
+            _accionRapida(
+              datos,
+              '↗',
+              'Gasto',
+              TipoMovimiento.gasto,
+              const Color(0xFFFFE1E8),
+              rosaSaldo,
+            ),
+            _accionRapida(
+              datos,
+              '↙',
+              'Ingreso',
+              TipoMovimiento.ingreso,
+              const Color(0xFFD4F5EB),
+              mentaSaldo,
+            ),
+            _accionRapida(
+              datos,
+              '⇄',
+              'Transferencia',
+              TipoMovimiento.transferencia,
+              const Color(0xFFECE2FF),
+              const Color(0xFF6530AD),
+            ),
+          ],
+        ),
+      ),
+      _subtitulo('Actividad'),
+      Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 6),
+        child: TextFormField(
+          key: ValueKey('buscar-${libro.id}'),
+          initialValue: _busqueda,
+          decoration: const InputDecoration(
+            hintText: 'Buscar movimiento',
+            labelText: 'Buscar movimientos',
+            prefixIcon: Icon(Icons.search),
+            fillColor: Color(0xFFF0ECF6),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(12)),
+              borderSide: BorderSide.none,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(12)),
+              borderSide: BorderSide.none,
+            ),
+          ),
+          onChanged: (v) => setState(() {
+            _busqueda = v;
+          }),
+        ),
+      ),
+      if (visibles.isEmpty)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 12),
+          child: Text(
+            'Sin movimientos en este período.',
+            style: TextStyle(color: apagadoSaldo),
+          ),
+        ),
+      for (final m in visibles.reversed)
+        FilaSaldo(
+          icono: switch ((m.tipo, m.categoria)) {
+            (_, 'Alimentación') => '🍴',
+            (_, 'Comisión') => '🧾',
+            (TipoMovimiento.transferencia, _) => '⇄',
+            (TipoMovimiento.ingreso, _) => '↙',
+            _ => '↗',
+          },
+          titulo: m.tipo == TipoMovimiento.transferencia
+              ? '${porId[m.cuenta]!.nombre} → ${porId[m.destino]?.nombre ?? ''}'
+              : m.categoria,
+          detalle: [
+            m.fecha,
+            porId[m.cuenta]!.nombre,
+            m.miembro,
+            m.etiqueta,
+            m.nota,
+          ].where((p) => p.isNotEmpty).join(' · '),
+          monto:
+              '${m.tipo == TipoMovimiento.gasto ? '−' : ''}'
+              '${porId[m.cuenta]!.moneda} ${formatearImporte(m.importe)}',
+          tono: switch (m.tipo) {
+            TipoMovimiento.gasto => TonoFila.negativo,
+            TipoMovimiento.ingreso => TonoFila.positivo,
+            TipoMovimiento.transferencia => TonoFila.transferencia,
+          },
+          alTocar: () => _movimiento(datos, anterior: m),
+        ),
+    ].asWidget(_lista);
+  }
+
+  Widget _pestanaCuentas(_Estado datos) {
+    final libro = datos.libro!;
     final saldo = Saldos(datos.cuentas, datos.movimientos, '9999-12-31');
     Patrimonio? patrimonio;
     try {
@@ -478,310 +908,227 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
     } on FormatException {
       // Un total convertido fuera del rango no debe impedir editar las cuentas.
     }
-    final porId = {for (final cuenta in datos.cuentas) cuenta.id: cuenta};
-    return Center(
+    return [
+      _titulo('Cuentas'),
+      if (patrimonio == null)
+        const Text('Patrimonio fuera del rango admitido')
+      else
+        PanelSaldo(
+          etiqueta: 'Patrimonio neto',
+          importe: '${libro.moneda} ${formatearImporte(patrimonio.neto)}',
+          detalle:
+              'Activos ${formatearImporte(patrimonio.activos)} · '
+              'Deudas ${formatearImporte(patrimonio.deuda)}',
+        ),
+      _subtitulo(
+        'Cuentas del libro',
+        derecha: FilledButton(
+          onPressed: () => _cuenta(datos),
+          child: const Text('＋ Cuenta'),
+        ),
+      ),
+      for (final c in datos.cuentas)
+        FilaSaldo(
+          icono: switch (c.tipo) {
+            'Por pagar' => '↗',
+            'Por cobrar' => '↙',
+            _ => '💳',
+          },
+          titulo: c.nombre,
+          detalle: '${c.tipo} · ${c.moneda}',
+          monto: '${c.moneda} ${formatearImporte(saldo.de(c.id))}',
+          alTocar: () => _cuenta(datos, editar: c),
+        ),
+    ].asWidget(_lista);
+  }
+
+  Widget _pestanaOrganizar(_Estado datos) => [
+    _titulo('Organizar'),
+    GridView.count(
+      crossAxisCount: MediaQuery.sizeOf(context).width >= 620 ? 3 : 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 10,
+      crossAxisSpacing: 10,
+      childAspectRatio: 2,
+      children: [
+        for (final (i, (icono, nombre)) in _menuOrganizar.indexed)
+          BaldosaSaldo(
+            icono: icono,
+            titulo: nombre,
+            fondo: _fondosBaldosa[i % 3],
+            alTocar: () => _abrirMenu(datos, nombre),
+          ),
+      ],
+    ),
+  ].asWidget(_lista);
+
+  Widget _lista(List<Widget> hijos) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 760),
+      child: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+        children: hijos,
+      ),
+    ),
+  );
+
+  Widget _contenido(_Estado datos) {
+    final libro = datos.libro;
+    if (libro == null) {
+      return MensajeInterfaz(
+        'Sin libros',
+        Icons.menu_book_outlined,
+        accion: Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: FilledButton(
+            onPressed: () => _libro(datos),
+            child: const Text('Nuevo libro'),
+          ),
+        ),
+      );
+    }
+    return switch (_pestana) {
+      0 => _pestanaMovimientos(datos),
+      1 => _pestanaCuentas(datos),
+      2 => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: PantallaReportes(
+            key: ValueKey(libro.id),
+            incrustada: true,
+            libro: libro,
+            cuentas: datos.cuentas,
+            movimientos: datos.movimientos,
+          ),
+        ),
+      ),
+      _ => _pestanaOrganizar(datos),
+    };
+  }
+
+  Widget _selectorLibro(_Estado datos) {
+    final libro = datos.libro;
+    if (libro == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(right: 14),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
-        child: ListView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-          children: [
-            Row(
-              children: [
-                if (libro != null)
-                  Expanded(
-                    child: opcion(
-                      'Libro activo',
-                      libro.id,
-                      {for (final l in datos.libros) l.id: l.nombre},
-                      (v) {
-                        if (v != null) {
-                          _accion(() => datos.repo.seleccionarLibro(v));
-                        }
-                      },
-                    ),
-                  ),
-                if (libro != null)
-                  IconButton(
-                    tooltip: 'Editar libro',
-                    onPressed: () => _libro(datos, editar: libro),
-                    icon: const Icon(Icons.edit),
-                  ),
-                TextButton.icon(
-                  onPressed: () => _libro(datos),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Nuevo libro'),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * 0.45,
+        ),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF4EDFF),
+            border: Border.all(color: const Color(0xFFE9DDFF)),
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: libro.id,
+              isDense: true,
+              isExpanded: true,
+              iconEnabledColor: const Color(0xFF543192),
+              style: const TextStyle(
+                color: Color(0xFF543192),
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+              items: [
+                for (final l in datos.libros)
+                  DropdownMenuItem(value: l.id, child: Text(l.nombre)),
+                const DropdownMenuItem(
+                  value: '+',
+                  child: Text('＋ Nuevo libro'),
                 ),
               ],
+              onChanged: (v) {
+                if (v == '+') {
+                  _libro(datos);
+                } else if (v != null && v != libro.id) {
+                  _accion(() => datos.repo.seleccionarLibro(v));
+                }
+              },
             ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.folder_open),
-                label: const Text('Archivos y privacidad'),
-                onPressed: () => _abrirAvanzadas(
-                  PantallaArchivos(repo: datos.repo, libro: libro),
-                ),
-              ),
-            ),
-            if (datos.repo.avisoMigracion case final String aviso)
-              ListTile(
-                leading: const Icon(Icons.info_outline),
-                title: Text(aviso),
-              ),
-            if (libro == null)
-              const MensajeInterfaz('Sin libros', Icons.menu_book_outlined),
-            if (libro != null) ...[
-              if (datos.errorAgenda case final String mensaje)
-                ListTile(
-                  title: const Text('Recurrencias pendientes'),
-                  subtitle: Text(mensaje),
-                ),
-              const SizedBox(height: 16),
-              if (patrimonio == null)
-                const Text('Patrimonio fuera del rango admitido')
-              else
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(22),
-                    gradient: LinearGradient(
-                      colors: [
-                        colores.primaryContainer,
-                        colores.secondaryContainer,
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 8,
-                      children: [
-                        Row(
-                          spacing: 10,
-                          children: [
-                            const IconoSuave(Icons.stacked_line_chart_rounded),
-                            Flexible(
-                              child: Text(
-                                'Patrimonio',
-                                style: tema.textTheme.titleMedium,
-                              ),
-                            ),
-                          ],
-                        ),
-                        ImporteAnimado(
-                          '${libro.moneda} ${formatearImporte(patrimonio.neto)}',
-                          estilo: tema.textTheme.headlineSmall?.copyWith(
-                            color: colores.onPrimaryContainer,
-                          ),
-                        ),
-                        Wrap(
-                          spacing: 16,
-                          runSpacing: 4,
-                          children: [
-                            Text(
-                              'Activos ${formatearImporte(patrimonio.activos)}',
-                            ),
-                            Text('Deuda ${formatearImporte(patrimonio.deuda)}'),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              Padding(
-                padding: const EdgeInsets.only(top: 12, bottom: 4),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.bar_chart),
-                      label: const Text('Reportes'),
-                      onPressed: () => _abrirAvanzadas(
-                        PantallaReportes(
-                          libro: libro,
-                          cuentas: datos.cuentas,
-                          movimientos: datos.movimientos,
-                        ),
-                      ),
-                    ),
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.flag_outlined),
-                      label: const Text('Presupuestos y metas'),
-                      onPressed: () => _abrirAvanzadas(
-                        PantallaPlanes(
-                          libro: libro,
-                          cuentas: datos.cuentas,
-                          repo: datos.repo,
-                        ),
-                      ),
-                    ),
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.event_outlined),
-                      label: const Text('Agenda'),
-                      onPressed: () => _abrirAvanzadas(
-                        PantallaAgenda(
-                          libro: libro,
-                          cuentas: datos.cuentas,
-                          repo: datos.repo,
-                        ),
-                      ),
-                    ),
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.label_outline),
-                      label: const Text('Catálogos'),
-                      onPressed: () => _abrirAvanzadas(
-                        PantallaCatalogos(repo: datos.repo, libro: libro.id),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text('Cuentas', style: tema.textTheme.titleMedium),
-                trailing: TextButton(
-                  onPressed: () => _cuenta(datos),
-                  child: const Text('Nueva cuenta'),
-                ),
-              ),
-              for (final c in datos.cuentas)
-                Card(
-                  child: ListTile(
-                    leading: const IconoSuave(
-                      Icons.account_balance_wallet_outlined,
-                    ),
-                    title: Text(c.nombre),
-                    subtitle: Text(
-                      '${c.moneda} ${formatearImporte(saldo.de(c.id))} · ${c.tipo}',
-                    ),
-                    onTap: () => _cuenta(datos, editar: c),
-                    trailing:
-                        (c.tipo == 'Por pagar' || c.tipo == 'Por cobrar') &&
-                            datos.cuentas.length > 1
-                        ? TextButton(
-                            onPressed: () => _movimiento(datos, prestamo: c),
-                            child: Text(
-                              c.tipo == 'Por pagar' ? 'Pagar' : 'Cobrar',
-                            ),
-                          )
-                        : null,
-                  ),
-                ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text('Movimientos', style: tema.textTheme.titleMedium),
-                trailing: TextButton(
-                  onPressed: datos.cuentas.isEmpty
-                      ? null
-                      : () => _movimiento(datos),
-                  child: const Text('Nuevo movimiento'),
-                ),
-              ),
-              Column(
-                key: ValueKey(libro.id),
-                spacing: 8,
-                children: [
-                  texto(
-                    'Mes de movimientos (AAAA-MM)',
-                    _mes,
-                    (v) => setState(() {
-                      _mes = v;
-                    }),
-                    ayuda: 'Vacío para todos los meses',
-                  ),
-                  texto(
-                    'Buscar movimientos',
-                    _busqueda,
-                    (v) => setState(() {
-                      _busqueda = v;
-                    }),
-                    icono: Icons.search,
-                  ),
-                  _TotalesPeriodo(periodo: periodo, moneda: libro.moneda),
-                ],
-              ),
-              if (visibles.isEmpty)
-                const MensajeInterfaz(
-                  'Sin movimientos',
-                  Icons.receipt_long_outlined,
-                ),
-              for (final m in visibles.reversed)
-                Card(
-                  child: ListTile(
-                    leading: switch (m.tipo) {
-                      TipoMovimiento.ingreso => IconoSuave(
-                        Icons.south_west_rounded,
-                        fondo: colores.secondaryContainer,
-                        color: colores.onSecondaryContainer,
-                      ),
-                      TipoMovimiento.gasto => IconoSuave(
-                        Icons.north_east_rounded,
-                        fondo: colores.tertiaryContainer,
-                        color: colores.onTertiaryContainer,
-                      ),
-                      TipoMovimiento.transferencia => const IconoSuave(
-                        Icons.swap_horiz_rounded,
-                      ),
-                    },
-                    title: Text(
-                      '${nombresMovimiento[m.tipo]} · ${porId[m.cuenta]!.moneda} ${formatearImporte(m.importe)}',
-                    ),
-                    subtitle: Text(
-                      '${m.fecha} · ${m.categoria}\n'
-                      '${porId[m.cuenta]!.nombre}'
-                      '${m.destino == null ? '' : ' → ${porId[m.destino]!.nombre}'}',
-                    ),
-                    onTap: () => _movimiento(datos, anterior: m),
-                    trailing: IconButton(
-                      tooltip: 'Eliminar movimiento',
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () => _borrar(datos, m),
-                    ),
-                  ),
-                ),
-            ],
-          ],
+          ),
         ),
       ),
     );
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Saldo Local Flutter')),
-    body: SafeArea(
-      top: false,
-      child: FutureBuilder<_Estado>(
-        future: _estado,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(
-              child: TextButton(
-                onPressed: _recargar,
-                child: const Text(
-                  'No se pudieron cargar los libros. Reintentar',
-                ),
-              ),
-            );
-          }
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          return TweenAnimationBuilder<double>(
+  Widget build(BuildContext context) => FutureBuilder<_Estado>(
+    future: _estado,
+    builder: (context, snapshot) {
+      if (snapshot.hasError) {
+        return Scaffold(
+          appBar: AppBar(title: const MarcaSaldo()),
+          body: Center(
+            child: TextButton(
+              onPressed: _recargar,
+              child: const Text('No se pudieron cargar los libros. Reintentar'),
+            ),
+          ),
+        );
+      }
+      if (snapshot.connectionState != ConnectionState.done) {
+        return Scaffold(
+          appBar: AppBar(title: const MarcaSaldo()),
+          body: const Center(child: CircularProgressIndicator()),
+        );
+      }
+      final datos = snapshot.requireData;
+      return Scaffold(
+        appBar: AppBar(
+          title: const MarcaSaldo(),
+          actions: [_selectorLibro(datos)],
+        ),
+        body: SafeArea(
+          top: false,
+          child: TweenAnimationBuilder<double>(
             duration: duracionInterfaz(context),
             tween: Tween(begin: 0, end: 1),
             builder: (context, opacity, child) =>
                 Opacity(opacity: opacity, child: child),
-            child: _contenido(snapshot.requireData),
-          );
-        },
-      ),
-    ),
+            child: _contenido(datos),
+          ),
+        ),
+        bottomNavigationBar: datos.libro == null
+            ? null
+            : NavigationBar(
+                selectedIndex: _pestana,
+                onDestinationSelected: (i) => setState(() {
+                  _pestana = i;
+                }),
+                destinations: [
+                  for (final (icono, nombre) in _pestanas)
+                    NavigationDestination(
+                      icon: Text(
+                        icono,
+                        style: const TextStyle(
+                          fontSize: 23,
+                          color: apagadoSaldo,
+                        ),
+                      ),
+                      selectedIcon: Text(
+                        icono,
+                        style: const TextStyle(
+                          fontSize: 23,
+                          color: moradoSaldo,
+                        ),
+                      ),
+                      label: nombre,
+                    ),
+                ],
+              ),
+      );
+    },
   );
+}
+
+extension on List<Widget> {
+  Widget asWidget(Widget Function(List<Widget>) construir) => construir(this);
 }
 
 class _VistaImporte extends StatelessWidget {
@@ -789,7 +1136,6 @@ class _VistaImporte extends StatelessWidget {
   final String expresion;
   @override
   Widget build(BuildContext context) {
-    final colores = Theme.of(context).colorScheme;
     var salida = 'Escribí un importe o una operación';
     if (expresion.trim().isNotEmpty) {
       try {
@@ -798,43 +1144,16 @@ class _VistaImporte extends StatelessWidget {
         salida = 'Revisá la operación';
       }
     }
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colores.secondaryContainer,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: ImporteAnimado(
-          salida,
-          estilo: TextStyle(color: colores.onSecondaryContainer),
+    return Align(
+      alignment: Alignment.centerRight,
+      child: ImporteAnimado(
+        salida,
+        estilo: const TextStyle(
+          color: Color(0xFF56318F),
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
-  }
-}
-
-class _TotalesPeriodo extends StatelessWidget {
-  const _TotalesPeriodo({required this.periodo, required this.moneda});
-  final List<Movimiento> periodo;
-  final String moneda;
-  @override
-  Widget build(BuildContext context) {
-    try {
-      final ingresos = formatearImporte(
-        totalBase(periodo, TipoMovimiento.ingreso),
-      );
-      final gastos = formatearImporte(totalBase(periodo, TipoMovimiento.gasto));
-      return Wrap(
-        spacing: 12,
-        runSpacing: 4,
-        children: [
-          Text('Ingresos $moneda $ingresos'),
-          Text('Gastos $moneda $gastos'),
-        ],
-      );
-    } on FormatException {
-      return const Text('Los totales del período exceden el rango admitido.');
-    }
   }
 }

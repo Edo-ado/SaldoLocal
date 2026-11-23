@@ -15,48 +15,69 @@ Future<void> esperar(WidgetTester tester, Finder esperado) async {
   expect(esperado, findsOneWidget);
 }
 
+Future<void> esperarAusente(WidgetTester tester, Finder buscado) async {
+  for (var i = 0; i < 150; i++) {
+    await tester.pump(const Duration(milliseconds: 20));
+    if (buscado.evaluate().isEmpty) return;
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
+  expect(buscado, findsNothing);
+}
+
 Finder campo(String etiqueta) => find.byWidgetPredicate(
   (widget) => widget is TextField && widget.decoration?.labelText == etiqueta,
 );
+
+Finder pestana(String nombre) => find.descendant(
+  of: find.byType(NavigationBar),
+  matching: find.text(nombre),
+);
+
+void usarPantallaDeTelefono(WidgetTester tester) {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(420, 900);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(tester.view.resetPhysicalSize);
+}
 
 void main() {
   sqfliteFfiInit();
   testWidgets(
     'Crea un libro y registra una transferencia con comisión desde la pantalla',
     (tester) async {
+      usarPantallaDeTelefono(tester);
       await tester.runAsync(() async {
         final db = await abrirBase(databaseFactoryFfi, inMemoryDatabasePath);
         addTearDown(db.close);
         final repo = RepositorioSqlite(db);
         await tester.pumpWidget(MainApp(abrir: () async => repo));
         await esperar(tester, find.text('Sin libros'));
-        expect(find.text('Saldo Local Flutter'), findsOneWidget);
+        expect(find.text('Saldo Local'), findsOneWidget);
         await tester.tap(find.text('Nuevo libro'));
         await tester.pumpAndSettle();
         await tester.enterText(campo('Nombre'), 'Hogar');
         await tester.tap(find.text('Guardar'));
-        await esperar(tester, find.widgetWithText(TextButton, 'Nueva cuenta'));
+        // Un libro nuevo abre en la pestaña Cuentas, como en la primera versión.
+        await esperar(tester, find.text('＋ Cuenta'));
         await tester.pumpAndSettle();
 
         for (final (nombre, monto) in [
           ('Banco', '29000'),
           ('Efectivo', '5000'),
         ]) {
-          await tester.tap(find.widgetWithText(TextButton, 'Nueva cuenta'));
+          await tester.tap(find.text('＋ Cuenta'));
           await tester.pumpAndSettle();
           await tester.enterText(campo('Nombre'), nombre);
           await tester.enterText(campo('Saldo inicial'), monto);
           await tester.tap(find.text('Guardar'));
-          await esperar(tester, find.widgetWithText(ListTile, nombre));
+          await esperarAusente(tester, find.text('Nueva cuenta'));
           await tester.pumpAndSettle();
+          expect(find.text(nombre), findsOneWidget);
         }
 
-        await tester.scrollUntilVisible(find.text('Nuevo movimiento'), 120);
-        await tester.tap(find.text('Nuevo movimiento'));
+        await tester.tap(pestana('Movimientos'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Gasto'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Transferencia').last);
+        await tester.tap(find.text('Transferencia'));
         await tester.pumpAndSettle();
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = const Size(360, 680);
@@ -82,12 +103,11 @@ void main() {
         await tester.enterText(campo('Comisión (opcional)'), '500');
         await tester.tap(find.text('Guardar'));
         tester.view.resetViewInsets();
-        await esperar(tester, find.textContaining('CRC 18500.00'));
+        await esperarAusente(tester, find.text('Registrar movimiento'));
         await tester.pumpAndSettle();
-        await tester.scrollUntilVisible(
-          find.textContaining('CRC 15000.00'),
-          100,
-        );
+        await tester.tap(pestana('Cuentas'));
+        await tester.pumpAndSettle();
+        await esperar(tester, find.textContaining('CRC 18500.00'));
         expect(find.textContaining('CRC 15000.00'), findsOneWidget);
         expect((await repo.movimientos((await repo.libroActivo())!)).length, 2);
       });
@@ -96,6 +116,7 @@ void main() {
   testWidgets(
     'Selecciona otro libro desde el selector y conserva el libro activo',
     (tester) async {
+      usarPantallaDeTelefono(tester);
       await tester.runAsync(() async {
         final db = await abrirBase(databaseFactoryFfi, inMemoryDatabasePath);
         addTearDown(db.close);

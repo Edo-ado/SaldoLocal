@@ -21,7 +21,11 @@ class PantallaReportes extends StatefulWidget {
     required this.libro,
     required this.cuentas,
     required this.movimientos,
+    this.incrustada = false,
   });
+
+  /// En una pestaña no lleva barra superior propia.
+  final bool incrustada;
   final Libro libro;
   final List<Cuenta> cuentas;
   final List<Movimiento> movimientos;
@@ -130,17 +134,31 @@ class _PantallaReportesState extends State<PantallaReportes> {
       datos = _calcular(filtro);
     } on FormatException catch (error) {
       return Scaffold(
-        appBar: AppBar(
-          title: const Text('Reportes'),
-          actions: [
-            IconButton(
-              tooltip: 'Filtrar reportes',
-              onPressed: _filtrar,
-              icon: const Icon(Icons.tune),
-            ),
-          ],
+        appBar: widget.incrustada
+            ? null
+            : AppBar(
+                title: const Text('Reportes'),
+                actions: [
+                  IconButton(
+                    tooltip: 'Filtrar reportes',
+                    onPressed: _filtrar,
+                    icon: const Icon(Icons.tune),
+                  ),
+                ],
+              ),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(error.message),
+              if (widget.incrustada)
+                TextButton(
+                  onPressed: _filtrar,
+                  child: const Text('Filtrar reportes'),
+                ),
+            ],
+          ),
         ),
-        body: Center(child: Text(error.message)),
       );
     }
     String dinero(int monto) =>
@@ -151,26 +169,37 @@ class _PantallaReportesState extends State<PantallaReportes> {
         : mes ?? 'Todos los meses';
     final nombres = {for (final c in widget.cuentas) c.id: c.nombre};
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Reportes'),
-        actions: [
-          IconButton(
-            tooltip: 'Filtrar reportes',
-            onPressed: _filtrar,
-            icon: const Icon(Icons.tune),
-          ),
-        ],
-      ),
+      backgroundColor: widget.incrustada ? Colors.transparent : null,
+      appBar: widget.incrustada
+          ? null
+          : AppBar(
+              title: const Text('Reportes'),
+              actions: [
+                IconButton(
+                  tooltip: 'Filtrar reportes',
+                  onPressed: _filtrar,
+                  icon: const Icon(Icons.tune),
+                ),
+              ],
+            ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: _proyeccion,
-              icon: const Icon(Icons.trending_up),
-              label: const Text('Proyección'),
-            ),
+          Wrap(
+            spacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _proyeccion,
+                icon: const Icon(Icons.trending_up),
+                label: const Text('Proyección'),
+              ),
+              if (widget.incrustada)
+                OutlinedButton.icon(
+                  onPressed: _filtrar,
+                  icon: const Icon(Icons.tune),
+                  label: const Text('Filtrar reportes'),
+                ),
+            ],
           ),
           Text('$rango · ${nombres[cuenta] ?? 'Todas las cuentas'}'),
           const SizedBox(height: 12),
