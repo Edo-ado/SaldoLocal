@@ -51,7 +51,7 @@ void main() {
           await tester.pumpAndSettle();
         }
 
-        await tester.ensureVisible(find.text('Nuevo movimiento'));
+        await tester.scrollUntilVisible(find.text('Nuevo movimiento'), 120);
         await tester.tap(find.text('Nuevo movimiento'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Gasto'));

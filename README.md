@@ -6,6 +6,10 @@ El proyecto está en desarrollo. Actualmente incluye categorías, miembros y eti
 
 ## Actualizaciones
 
+### 20 de noviembre de 2026 · Funciones avanzadas de Flutter
+
+Reportes, presupuestos, metas, recurrencias y recordatorios están disponibles desde el libro activo. Los reportes distinguen tasas históricas de tasas vigentes. La agenda genera movimientos vencidos y programa avisos locales en Android. [Funciones avanzadas](#funciones-avanzadas-de-flutter) · [Épica #17](https://github.com/Edo-ado/SaldoLocal/issues/17)
+
 ### 20 de noviembre de 2026 · Interfaz e identidad de Flutter
 
 Saldo Local conserva el selector de libros, el patrimonio y las listas de cuentas y movimientos en la misma pantalla. La propuesta visual usa lavanda, menta y durazno, con un calendario, vista previa del cálculo y detalles desplegables en los formularios. [Interfaz y formularios](#interfaz-e-identidad-de-flutter) · [Épica #13](https://github.com/Edo-ado/SaldoLocal/issues/13)
@@ -239,6 +243,24 @@ Instalá Node.js y agregalo al `PATH` para que la suite Flutter pueda ejecutar `
 | `flutter test --no-pub` | Catorce pruebas aprobadas. Los widgets verifican el selector de libro y un formulario de transferencia de 360 × 680 con el teclado simulado. La prueba introduce un cálculo inválido, verifica que no se guarde, corrige el importe y confirma los saldos. |
 | `flutter build apk --debug --no-pub` | APK de Android compilado e instalado en MoneyPlusLab. Se verificó el arranque y la apertura del formulario de libros en el emulador. |
 | `node pruebas.cjs` | Pasaron las pruebas de referencia de la app WebView. |
+
+## Funciones avanzadas de Flutter
+
+- **Reportes (#18).** Desde el libro activo, abrí **Reportes** y usá el botón de filtros. El rango explícito tiene prioridad sobre el mes. El filtro de cuenta incluye transferencias hacia esa cuenta. Los ingresos y gastos se agrupan por categoría, cuenta, miembro o etiqueta y se convierten con la tasa guardada en cada movimiento. El gráfico y la tabla de patrimonio usan todas las cuentas incluidas del libro y sus tasas actuales en cada fecha de corte.
+- **Presupuestos y metas (#19).** Los presupuestos admiten fechas fijas o ciclos semanales y mensuales, además de inclusión o exclusión por categoría. La acumulación suma los límites previos y resta sus gastos, incluido un exceso. Los aportes a una meta son transferencias hacia su cuenta destino. El avance suma lo recibido en esa moneda. Al borrar el aporte se recalcula el avance y el gasto de comisión sigue disponible como registro independiente.
+- **Agenda (#20).** Las recurrencias diarias, semanales y mensuales generan movimientos al abrir o reanudar la app. Cada generación y el avance de su fecha se confirman juntos en SQLite. Una recurrencia del día 31 se ajusta al último día de un mes corto y recupera el 31 cuando el mes permite volver a usarlo. Detener una recurrencia conserva los movimientos ya registrados.
+- **Recordatorios de Android (#20).** Se guardan en SQLite y se programan con alarmas inexactas. Un aviso admite una fecha única o repetición cada uno o siete días. Android puede demorar la entrega. En Android 13 o posterior, la app solicita permiso de notificaciones. Android restaura las alarmas futuras mediante `BOOT_COMPLETED`. Si pasó un aviso único con el dispositivo apagado, figura como vencido. Una serie repetida continúa con su próxima ocurrencia. [Permiso de notificaciones](https://developer.android.com/develop/ui/views/notifications/notification-permission) · [Alarmas y reinicio](https://developer.android.com/develop/background-work/services/alarms/schedule#boot)
+
+### Verificación de funciones avanzadas
+
+| Comando o verificación | Resultado |
+| --- | --- |
+| `dart format --output=none --set-exit-if-changed lib test` y `flutter analyze --no-pub` desde `flutter_app` | Formato correcto y análisis sin hallazgos. |
+| `flutter test --no-pub` desde `flutter_app` | Veinte pruebas aprobadas. Incluyen comparación con el código WebView por Node.js, presupuestos y aportes, reanudación sin duplicados y reversión de un fallo al generar recurrencias. |
+| `node pruebas.cjs` desde la raíz | Pasaron las pruebas de referencia de la app WebView. |
+| `flutter build apk --debug --no-pub` desde `flutter_app` | APK de desarrollo compilado para Android. Se abrieron Reportes, Presupuestos y metas, y Agenda en MoneyPlusLab. |
+| `adb shell dumpsys notification --noredact` en MoneyPlusLab con Android 15 | Se confirmó la entrega de una notificación local de prueba tras conceder permiso a la app. |
+| `adb reboot` y `adb shell dumpsys alarm` en MoneyPlusLab | Se creó un recordatorio diario, se reinició el emulador y se confirmó que Android lo volvió a programar antes de abrir Flutter. |
 
 ## Contribuciones y licencia
 
