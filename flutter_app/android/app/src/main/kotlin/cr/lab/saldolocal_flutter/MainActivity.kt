@@ -9,8 +9,27 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private val integracion by lazy { Integracion(this) }
+
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        integracion.aplicarPrivacidad()
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (!integracion.recibir(requestCode, resultCode, data)) {
+            super.onActivityResult(requestCode, resultCode, data)
+        }
+    }
+
+    override fun onDestroy() {
+        integracion.cerrar()
+        super.onDestroy()
+    }
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "saldo/integracion")
+            .setMethodCallHandler(integracion::manejar)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "saldo/recordatorios")
             .setMethodCallHandler { call, result ->
                 val libro = call.argument<String>("libro")
