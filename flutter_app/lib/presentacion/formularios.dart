@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../movimientos/dominio/movimiento.dart';
 import 'tema.dart';
 
 String mensajeError(Object error) => switch (error) {
   FormatException(:final message) => message,
+  PlatformException(:final message) =>
+    message ?? 'Falló el servicio de Android.',
   ConflictoDeDatos() => 'El registro ya existe o cambió. Revisá los datos.',
   _ => 'No se pudo completar la operación.',
 };

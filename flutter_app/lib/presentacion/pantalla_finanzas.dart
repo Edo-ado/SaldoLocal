@@ -1,3 +1,6 @@
+import '../archivos/presentacion/comprobante_campo.dart';
+import '../archivos/presentacion/pantalla_archivos.dart';
+
 import 'package:flutter/material.dart';
 
 import '../avanzadas/presentacion/pantalla_agenda.dart';
@@ -215,7 +218,8 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
     var revisionFecha = 0;
     var mostrarDetalles =
         anterior?.nota.isNotEmpty == true ||
-        anterior?.etiqueta.isNotEmpty == true;
+        anterior?.etiqueta.isNotEmpty == true ||
+        anterior?.comprobante.isNotEmpty == true;
     var importe = anterior == null ? '' : formatearImporte(anterior.importe);
     var comision = '';
     var categoriaComision = 'Comisión';
@@ -233,6 +237,7 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
         if (m.categoria.isNotEmpty) m.categoria,
     };
     var nota = anterior?.nota ?? '';
+    String? comprobante;
     var miembro = anterior?.miembro ?? 'Yo';
     var etiqueta = anterior?.etiqueta ?? '';
     final titulo = anterior != null
@@ -353,6 +358,10 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
                     spacing: 12,
                     children: [
                       texto('Nota', nota, (v) => nota = v),
+                      ComprobanteCampo(
+                        inicial: comprobante ?? anterior?.comprobante ?? '',
+                        cambiar: (v) => comprobante = v,
+                      ),
                       if (prestamo == null) ...[
                         texto('Miembro', miembro, (v) => miembro = v),
                         texto('Etiqueta', etiqueta, (v) => etiqueta = v),
@@ -372,6 +381,7 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
               expresion: importe,
               comision: comision,
               nota: nota,
+              comprobante: comprobante,
             )
           : servicio.guardar(
               libro.id,
@@ -386,6 +396,7 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
               categoriaComision: categoriaComision,
               categoria: categoria,
               nota: nota,
+              comprobante: comprobante,
               miembro: miembro,
               etiqueta: etiqueta,
             ),
@@ -471,6 +482,21 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
                 ),
               ],
             ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.folder_open),
+                label: const Text('Archivos y privacidad'),
+                onPressed: () => _abrirAvanzadas(
+                  PantallaArchivos(repo: datos.repo, libro: libro),
+                ),
+              ),
+            ),
+            if (datos.repo.avisoMigracion case final String aviso)
+              ListTile(
+                leading: const Icon(Icons.info_outline),
+                title: Text(aviso),
+              ),
             if (libro == null)
               const MensajeInterfaz('Sin libros', Icons.menu_book_outlined),
             if (libro != null) ...[

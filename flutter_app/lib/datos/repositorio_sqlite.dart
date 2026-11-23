@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:sqflite/sqflite.dart';
 
+import '../archivos/dominio/copia_v1.dart';
+import '../archivos/dominio/csv_saldo.dart';
 import '../avanzadas/dominio/calendario.dart';
 import '../avanzadas/dominio/planes.dart';
 import '../avanzadas/dominio/agenda.dart';
@@ -13,10 +15,12 @@ import '../movimientos/aplicacion/operar_movimientos.dart';
 import '../movimientos/dominio/movimiento.dart';
 
 part 'repositorio_avanzado.dart';
+part 'repositorio_archivos.dart';
 
 class RepositorioSqlite implements RepositorioLibros, RepositorioMovimientos {
-  const RepositorioSqlite(this._db);
+  RepositorioSqlite(this._db);
   final Database _db;
+  String? avisoMigracion;
 
   Future<void> _escribir(Future<void> Function(Transaction) accion) async {
     try {

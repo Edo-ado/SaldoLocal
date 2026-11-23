@@ -6,6 +6,10 @@ El proyecto está en desarrollo. Actualmente incluye categorías, miembros y eti
 
 ## Actualizaciones
 
+### 23 de noviembre de 2026 · Compatibilidad e integración Android
+
+Flutter puede guardar y restaurar copias JSON de Saldo Local, intercambiar movimientos por CSV, adjuntar comprobantes y usar el bloqueo del dispositivo. Una actualización con el mismo identificador y firma importa los datos de WebView a SQLite. [Compatibilidad y recuperación](#compatibilidad-e-integración-android) · [Épica #21](https://github.com/Edo-ado/SaldoLocal/issues/21)
+
 ### 20 de noviembre de 2026 · Funciones avanzadas de Flutter
 
 Reportes, presupuestos, metas, recurrencias y recordatorios están disponibles desde el libro activo. Los reportes distinguen tasas históricas de tasas vigentes. La agenda genera movimientos vencidos y programa avisos locales en Android. [Funciones avanzadas](#funciones-avanzadas-de-flutter) · [Épica #17](https://github.com/Edo-ado/SaldoLocal/issues/17)
@@ -261,6 +265,30 @@ Instalá Node.js y agregalo al `PATH` para que la suite Flutter pueda ejecutar `
 | `flutter build apk --debug --no-pub` desde `flutter_app` | APK de desarrollo compilado para Android. Se abrieron Reportes, Presupuestos y metas, y Agenda en MoneyPlusLab. |
 | `adb shell dumpsys notification --noredact` en MoneyPlusLab con Android 15 | Se confirmó la entrega de una notificación local de prueba tras conceder permiso a la app. |
 | `adb reboot` y `adb shell dumpsys alarm` en MoneyPlusLab | Se creó un recordatorio diario, se reinició el emulador y se confirmó que Android lo volvió a programar antes de abrir Flutter. |
+
+## Compatibilidad e integración Android
+
+- **Copias y CSV (#22).** Abrí **Archivos y privacidad** para guardar o restaurar la copia JSON versión 1 de todos los libros. La restauración confirma el reemplazo y lo ejecuta en una sola transacción. Un error de formato o de integridad conserva los datos previos. El CSV se importa en el libro activo. Los nombres de las cuentas deben coincidir y las transferencias se convierten con las tasas actuales. La copia JSON conserva tasas históricas, comprobantes y datos de planificación. El selector admite archivos de hasta 20 MiB. Las copias exportadas son archivos JSON y CSV legibles.
+- **Migración desde WebView (#23).** La actualización abre una página local bajo el mismo origen del WebView, lee `saldo-v1` y copia el estado a SQLite si el destino está vacío. El esquema 3 registra la importación en la misma transacción que guarda los libros. Tras una interrupción, cerrar y reabrir permite reintentar. La fuente WebView se conserva. Si la importación no concluye, se puede restaurar un JSON desde **Archivos y privacidad**.
+- **Integración con Android (#24).** El selector del sistema abre y guarda documentos sin pedir acceso general al almacenamiento. En **Más detalles** de un movimiento se puede adjuntar, reemplazar o quitar un comprobante. Android guarda una versión JPEG de hasta 900 px por lado. El bloqueo opcional usa credenciales del dispositivo o biometría fuerte en Android 11 o posterior. Al activarlo, la aplicación vuelve a pedir autenticación al regresar del fondo y protege su ventana de capturas. [Selector de archivos de Android](https://developer.android.com/training/data-storage/shared/documents-files)
+
+### Ensayar la actualización desde WebView
+
+La compilación habitual conserva el identificador `cr.lab.saldolocal_flutter` para desarrollo. Para un ensayo con datos ficticios, primero instalá la versión WebView `cr.lab.saldolocal` y guardá una copia JSON desde esa app. En `flutter_app`, establecé la propiedad Gradle `saldoId=cr.lab.saldolocal`. En PowerShell podés establecer la variable `SALDO_APPLICATION_ID` con el mismo valor. Compilá con un código de versión superior al de la instalación, por ejemplo `flutter build apk --debug --build-number=2` para actualizar desde el código 1. Firmá el APK con la clave original y verificá ambos certificados con `apksigner verify --print-certs`. Instalá con `adb install -r` para conservar el almacenamiento. Abrí la app y compará libro activo, movimientos y saldos correspondientes a la copia. Quitá la variable de entorno antes de volver al identificador habitual. [Firma de aplicaciones Android](https://developer.android.com/studio/publish/app-signing)
+
+Si la firma original no está disponible o se está pasando entre identificadores de aplicación, exportá desde WebView con **Organizar → Archivos → Guardar copia** e importá desde Flutter con **Archivos y privacidad → Restaurar copia JSON**.
+
+### Verificación de compatibilidad
+
+| Comando | Resultado |
+| --- | --- |
+| `flutter analyze --no-pub` desde `flutter_app` | Análisis sin hallazgos. |
+| `flutter test --no-pub` desde `flutter_app` | 24 pruebas aprobadas. La suite genera una copia con el código WebView, comprueba que WebView acepte la copia exportada por Flutter, verifica saldos, simula fallos transaccionales y comprueba el reintento y el CSV con comillas y saltos de línea. |
+| `flutter build apk --debug --no-pub --build-number=2` | Se compiló el APK de ensayo y se comprobó que la firma de laboratorio coincidía con la versión WebView. |
+| Actualización en un emulador aislado con Android 15 | Se instaló el APK firmado sobre la versión WebView, de código 1 a 2. SQLite conservó 1 libro, 2 cuentas y 3 movimientos, con saldos de ₡18.500 y ₡15.000. Al volver a abrir la app, la importación no se duplicó. |
+| Selector, copia y comprobante en Android 15 | Se canceló el selector, se restauró un JSON de WebView, se guardó una copia con tres movimientos en Descargas y se adjuntó una imagen que siguió visible al reabrir el movimiento. |
+| Bloqueo en Android 15 | Se verificó el aviso cuando faltaba una credencial. Con un PIN de ensayo se activó el bloqueo, se volvió a la app desde segundo plano, se canceló el diálogo y se comprobó que el contenido siguió oculto. El PIN volvió a mostrar la pantalla. |
+| `node pruebas.cjs` desde la raíz | Pasaron las pruebas de referencia de WebView. |
 
 ## Contribuciones y licencia
 

@@ -1,3 +1,4 @@
+import '../../archivos/dominio/copia_v1.dart';
 import '../../dominio/fechas.dart';
 import '../../dominio/identificador.dart';
 import '../../dominio/importes.dart';
@@ -25,6 +26,7 @@ class OperarMovimientos {
     String? miembro,
     String? etiqueta,
     String? meta,
+    String? comprobante,
   }) => _guardar(
     libro,
     editar,
@@ -39,6 +41,7 @@ class OperarMovimientos {
     etiqueta,
     (_) => (tipo: tipo, cuenta: cuenta, destino: destino),
     meta: meta,
+    comprobante: comprobante,
   );
 
   Future<void> liquidar(
@@ -49,6 +52,7 @@ class OperarMovimientos {
     required String expresion,
     String comision = '',
     String nota = '',
+    String? comprobante,
   }) => _guardar(
     libro,
     null,
@@ -72,6 +76,7 @@ class OperarMovimientos {
         destino: tipo == 'Por pagar' ? prestamo : contrapartida,
       );
     },
+    comprobante: comprobante,
   );
 
   Future<void> _guardar(
@@ -91,6 +96,7 @@ class OperarMovimientos {
     )
     ruta, {
     String? meta,
+    String? comprobante,
   }) async {
     final nuevoId = editar ?? id ?? nuevoIdentificador();
     await repositorio.guardarMovimiento(libro, editar, (cuentas, anterior) {
@@ -113,6 +119,7 @@ class OperarMovimientos {
         miembro: miembro,
         etiqueta: etiqueta,
         meta: meta,
+        comprobante: comprobante,
       );
     });
   }
@@ -132,6 +139,7 @@ List<Movimiento> prepararMovimiento(
   String? miembro,
   String? etiqueta,
   String? meta,
+  String? comprobante,
 }) {
   validarFecha(fecha);
   if (importe <= 0) {
@@ -174,7 +182,7 @@ List<Movimiento> prepararMovimiento(
     nota: nota,
     miembro: miembro ?? anterior?.miembro ?? 'Yo',
     etiqueta: etiqueta ?? anterior?.etiqueta ?? '',
-    comprobante: anterior?.comprobante ?? '',
+    comprobante: validarComprobante(comprobante ?? anterior?.comprobante ?? ''),
     meta: meta ?? anterior?.meta,
   );
   return transferencia
