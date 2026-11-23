@@ -1,0 +1,42 @@
+name: Compilar IPA para iPhone
+
+# Se ejecuta a mano desde la pestaña Actions. Genera un .ipa sin firmar que se
+# firma e instala después con Sideloadly o AltStore (ver flutter_app/README.md).
+on:
+  workflow_dispatch:
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: flutter_app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.5'
+          channel: stable
+          cache: true
+
+      - name: Restaurar dependencias
+        run: flutter pub get
+
+      - name: Compilar sin firmar
+        run: flutter build ios --release --no-codesign
+
+      - name: Empaquetar el IPA
+        run: |
+          rm -rf Payload SaldoLocal.ipa
+          mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
+          zip -qry SaldoLocal.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SaldoLocal-ipa
+          path: flutter_app/SaldoLocal.ipa
+          retention-days: 7
+          if-no-files-found: error
