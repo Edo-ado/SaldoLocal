@@ -132,6 +132,11 @@ void main() {
         await esperar(tester, find.text('CRC 0.00'));
         await tester.pumpAndSettle();
         expect(await repo.libroActivo(), 'hogar');
+        // Organizar no debe desbordar las baldosas (falla ante cualquier overflow).
+        await tester.tap(pestana('Organizar'));
+        await tester.pumpAndSettle();
+        expect(find.text('Metas'), findsOneWidget);
+        expect(tester.takeException(), isNull);
       });
     },
   );

@@ -944,13 +944,17 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
 
   Widget _pestanaOrganizar(_Estado datos) => [
     _titulo('Organizar'),
-    GridView.count(
-      crossAxisCount: MediaQuery.sizeOf(context).width >= 620 ? 3 : 2,
+    GridView(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 10,
-      crossAxisSpacing: 10,
-      childAspectRatio: 2,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: MediaQuery.sizeOf(context).width >= 620 ? 3 : 2,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        // Alto fijo que crece con el tamaño de texto del sistema; una
+        // proporción fija desbordaba el texto en pantallas de ~390 px.
+        mainAxisExtent: 100 * MediaQuery.textScalerOf(context).scale(16) / 16,
+      ),
       children: [
         for (final (i, (icono, nombre)) in _menuOrganizar.indexed)
           BaldosaSaldo(

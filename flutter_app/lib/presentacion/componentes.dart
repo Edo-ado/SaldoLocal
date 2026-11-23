@@ -358,7 +358,12 @@ class BaldosaSaldo extends StatelessWidget {
               ),
               child: Text(icono, style: const TextStyle(fontSize: 19)),
             ),
-            Text(titulo, style: const TextStyle(fontWeight: FontWeight.w600)),
+            Text(
+              titulo,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
           ],
         ),
       ),
