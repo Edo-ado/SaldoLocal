@@ -1,7 +1,7 @@
 name: saldolocal_flutter
-description: "Proyecto Android de laboratorio para la migración de Saldo Local."
+description: "Proyecto Android de finanzas personales con almacenamiento local."
 publish_to: 'none'
-version: 0.1.0+1
+version: 1.0.0+3
 
 environment:
   sdk: ^3.13.4

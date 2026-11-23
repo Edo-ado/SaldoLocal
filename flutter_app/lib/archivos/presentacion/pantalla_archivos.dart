@@ -181,14 +181,76 @@ class _PantallaArchivosState extends State<PantallaArchivos> {
   Future<void> _exportarMovimientos() async {
     final libro = widget.libro!;
     final cuentas = await widget.repo.cuentas(libro.id);
-    final m = await widget.repo.movimientos(libro.id);
+    final movimientos = await widget.repo.movimientos(libro.id);
     if (!mounted) return;
-    if (await _confirmar(
+    var mes = fechaLocal(DateTime.now()).substring(0, 7);
+    var minimo = '', maximo = '', miembro = '', categoria = '';
+    List<Movimiento> filtrar() => filtrarExportacionCsv(
+      movimientos,
+      mes: mes,
+      minimo: minimo,
+      maximo: maximo,
+      miembro: miembro,
+      categoria: categoria,
+    );
+    var seleccion = <Movimiento>[];
+    final moneda = libro.moneda;
+    final confirmado = await formulario(
+      context,
       'Exportar CSV',
-      Text('Se exportarán ${m.length} movimientos del libro ${libro.nombre}.'),
-      'Elegir destino',
-    )) {
-      await _exportar('movimientos.csv', exportarCsv(cuentas, m));
+      (actualizar) {
+        List<Movimiento>? vista;
+        try {
+          vista = filtrar();
+        } on FormatException {
+          /* Se explica al confirmar. */
+        }
+        return [
+          texto('Mes (AAAA-MM)', mes, (v) {
+            mes = v;
+            actualizar();
+          }, ayuda: 'Vacío para todos'),
+          texto('Mínimo en $moneda', minimo, (v) {
+            minimo = v;
+            actualizar();
+          }),
+          texto('Máximo en $moneda', maximo, (v) {
+            maximo = v;
+            actualizar();
+          }),
+          opcion(
+            'Miembro',
+            miembro,
+            {'': 'Todos', for (final m in movimientos) m.miembro: m.miembro},
+            (v) {
+              miembro = v!;
+              actualizar();
+            },
+          ),
+          opcion(
+            'Categoría',
+            categoria,
+            {
+              '': 'Todas',
+              for (final m in movimientos) m.categoria: m.categoria,
+            },
+            (v) {
+              categoria = v!;
+              actualizar();
+            },
+          ),
+          if (vista != null) ...[
+            Text('${vista.length} movimientos para exportar'),
+            for (final m in vista.take(6)) Text('${m.fecha} · ${m.categoria}'),
+          ],
+        ];
+      },
+      () async {
+        seleccion = filtrar();
+      },
+    );
+    if (confirmado && mounted) {
+      await _exportar('movimientos.csv', exportarCsv(cuentas, seleccion));
     }
   }
 

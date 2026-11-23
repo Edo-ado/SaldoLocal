@@ -1,60 +1,50 @@
-# Matriz de paridad de Saldo Local
+# Matriz de paridad y entrega de Saldo Local
 
-Referencia para el [issue #2](https://github.com/Edo-ado/SaldoLocal/issues/2) y la migración a Flutter. La matriz describe la app Android con WebView del commit `4bb0d54`. Usá libros, cuentas, importes e imágenes ficticios al reproducir los casos.
+Validación de Flutter **1.0.0**, código Android **3**, para los issues [#26](https://github.com/Edo-ado/SaldoLocal/issues/26), [#27](https://github.com/Edo-ado/SaldoLocal/issues/27) y [#28](https://github.com/Edo-ado/SaldoLocal/issues/28). Se usaron datos ficticios. La línea base, sus pasos y la app WebView se pueden consultar en el [commit histórico](https://github.com/Edo-ado/SaldoLocal/tree/1cabf226d9bb224b6dc6f13b3300f9374f5d31ee).
 
-**Evidencia**. «Node» indica una aserción en [pruebas.cjs](pruebas.cjs). «Android» indica una observación previa registrada en [ESTADO.md](ESTADO.md). «Código» identifica el comportamiento por inspección. La última columna recoge verificaciones pendientes de la línea base o de la futura comparación en Flutter.
+## Resultados por flujo
 
-## Libros, cuentas y movimientos
+| Flujo | Verificación | Resultado |
+| --- | --- | --- |
+| Libros y cuentas | Flutter con SQLite, prueba de widgets y actualización Android. | El libro activo y sus cuentas se conservan. Se verificaron aislamiento, saldos iniciales, alcance por fecha e inclusión en patrimonio. |
+| Catálogos | Flutter con SQLite y Android. | Las categorías y miembros son propios de cada libro. Guardar un movimiento incorpora su etiqueta al mismo libro. Se rechazaron nombres duplicados y vacíos. También se agregó una categoría desde la pantalla de Android. |
+| Movimientos y comisión | JavaScript, Flutter con SQLite, widgets y saldos Android antes y después de actualizar. | Banco ₡29.000 y Efectivo ₡5.000 quedan en ₡18.500 y ₡15.000 tras transferir ₡10.000 con comisión de ₡500. Editar y borrar conserva la comisión. Ingresos y gastos se pueden editar y borrar. |
+| Préstamos | JavaScript y Flutter con SQLite. | Pago y cobro transfieren el importe entre cuentas y se reflejan en saldo, deuda y patrimonio. |
+| Búsqueda y período | Flutter automatizado. | Busca por origen y destino, tipo, categoría, miembro, etiqueta y nota. El período filtra la lista y sus totales. Buscar dentro del período afecta la lista. |
+| Importes y tasas | Comparación directa con JavaScript y pruebas SQLite. | Coincidieron las expresiones, la conversión y el redondeo de los casos verificados. Las tasas vigentes cambian patrimonio. Las tasas históricas permanecen en movimientos aun al editar cuando sigue siendo la misma cuenta. |
+| Reportes | JavaScript, Flutter y Android. | Mes, rango, cuenta y las cuatro agrupaciones aplican tasas históricas a ingresos y gastos. La evolución usa patrimonio del libro completo con tasas vigentes. |
+| Presupuestos | JavaScript y Flutter. | Fechas fijas y ciclos semanales y mensuales. Se compararon límites inclusivos, exclusión por categoría, acumulación y arrastre de exceso. |
+| Metas | Flutter con SQLite. | Los aportes en otra moneda actualizan ambos saldos. Si se elimina el aporte se retira del progreso y la comisión sigue registrada. |
+| Proyección | Flutter automatizado y Android. | El flujo neto considera 30 fechas inclusivas y se extrapola a 30, 60 y 90 días. Las pruebas cubrieron flujo positivo, negativo y cero. En Android, la proyección a 90 días dio ₡29.000 para el libro de prueba antes de registrar el gasto sin red. |
+| Recurrencias | JavaScript y Flutter con SQLite. | Se comprobó el ancla mensual al pasar por febrero y la reanudación sin duplicados. Un fallo revierte conjuntamente movimientos y fecha siguiente. Detener conserva lo registrado. |
+| Recordatorios | Flutter con SQLite y Android 15 durante la épica #17. | Se verificaron una entrega real y la reprogramación por Android tras reiniciar el emulador. |
+| CSV | JavaScript, Flutter con SQLite y Android. | Se comprobaron plantilla, filtros de mes, importe base histórico, miembro y categoría. Importar conserva notas con comas y saltos de línea y revierte un lote con cuenta ausente. En el emulador se filtró la vista previa a una transferencia. |
+| Copia JSON | Validación cruzada entre WebView y Flutter, Android durante la épica #21. | WebView aceptó una exportación de Flutter. Fallos de formato e integridad conservan la copia anterior. El selector permitió restaurar, cancelar y guardar en Descargas. |
+| Comprobantes | Android 15 durante la épica #21. | Una imagen elegida desde el selector quedó adjunta y visible al volver a editar el movimiento. |
+| Bloqueo | Android 15 durante la épica #21. | Se verificó la falta de credenciales, activación con PIN, bloqueo al volver del fondo y cancelación con contenido oculto. |
+| Persistencia sin red | Línea base WebView registrada en la épica #1 y ensayo final Flutter en Android 15. | Con modo avión y Wi‑Fi apagado, se registró un gasto de ₡100 y se forzó el cierre. Al reabrir, Banco quedó en ₡18.400, Efectivo en ₡15.000 y el reporte mostró ₡1.600 de gastos. |
 
-| Flujo | Entradas | Resultado actual | Evidencia | Pendiente |
-| --- | --- | --- | --- | --- |
-| Crear y cambiar de libro | Nombre y moneda base de tres letras, selección de libro | Crea catálogos propios y colecciones vacías. Cambiar el libro reinicia búsqueda, cuenta y fechas, y vuelve al mes actual. | Node comprueba que un libro nuevo no contiene movimientos. [Código](assets/app.js) | Verificar aislamiento de cuentas y catálogos y restauración del libro activo tras reiniciar. |
-| Crear y editar cuenta | Nombre, tipo, saldo inicial, moneda, tasa, inclusión en patrimonio | Una cuenta por pagar nueva parte de una deuda negativa. El cambio de tasa se propaga a las cuentas de la misma moneda del libro. Se rechaza cambiar la moneda si la cuenta tiene movimientos o metas y se rechazan nombres duplicados. | [Código](assets/app.js) | Probar los tipos de cuenta, una tasa inválida y el cambio de moneda con y sin actividad. |
-| Saldos y patrimonio | Saldos iniciales, fecha de apertura, movimientos hasta la fecha consultada, tasas vigentes e inclusión por cuenta | Muestra saldos por cuenta. El patrimonio convierte las cuentas incluidas con las tasas actuales, separa activos y deudas y calcula el neto. | Node comprueba saldos y patrimonio con deuda. [Código](assets/model.js) | Verificar exclusión, fechas límite y efecto de cambiar una tasa sobre el patrimonio histórico. |
-| Registrar gasto o ingreso | Cuenta, fecha, categoría, importe o expresión, nota, miembro, etiqueta y comprobante opcionales | El gasto debita y el ingreso acredita. El importe debe ser positivo. Sin cuentas, abre el formulario de cuenta. La calculadora respeta la precedencia y redondea a dos decimales. | Node comprueba gasto, calculadora, división por cero e ingresos generados por recurrencia. Android registra revisión de formularios y calculadora. | Probar ingreso directo, decimales con coma, límites y persistencia de campos opcionales. |
-| Transferir y registrar comisión | Origen, destino, fecha, importe, comisión y categoría del cargo opcionales, campos comunes de movimiento | Debita el origen y acredita destino. Rechaza cuentas iguales. El destino recibe `importe × tasa origen / tasa destino` a dos decimales. Una comisión positiva crea un gasto separado en origen. El resumen excluye la transferencia y cuenta el gasto de comisión. | Node comprueba casos en CRC y entre CRC y USD, y rechazo del mismo origen y destino. Android registra el caso de comisión y revisión de la vista previa. | Probar redondeo y vista previa con tasas distintas, comisión negativa y resumen tras modificar tasas. |
-| Editar o eliminar movimiento | Selección del registro, campos editables o confirmación de borrado | Editar conserva el tipo y la tasa de cada cuenta que sigue siendo la misma. Borrar retira el movimiento y recalcula los saldos. El cargo previo permanece como gasto independiente. | Node y Android comprueban edición y borrado de transferencia con comisión. [Código](assets/model.js) | Probar gasto e ingreso, rechazo y cancelación de borrado, edición con cambio de cuenta. |
-| Pagar deuda o registrar cobro | Cuenta por pagar o cobrar, contrapartida, fecha e importe | El pago transfiere desde la contrapartida hacia la deuda. El cobro transfiere desde la cuenta por cobrar hacia la contrapartida. Las liquidaciones no se cuentan como ingreso ni gasto. | Node y Android comprueban pagos y cobros parciales. | Probar liquidación total, distintas monedas y efecto de borrar el movimiento. |
-| Navegar y buscar movimientos | Libro, período y texto en tipo, categoría, etiqueta, nota, miembro o nombre de cuenta | Presenta movimientos del período por fecha descendente. El texto filtra la lista sin distinguir mayúsculas. | [Código](assets/app.js) | Verificar búsqueda por cuenta de destino, lista vacía y resumen con búsqueda activa. |
-| Agregar categorías, miembros y etiquetas | Nombre en Organizar o etiqueta nueva al guardar un movimiento | Agrega al catálogo del libro activo. El formulario de catálogo recorta espacios y rechaza nombres vacíos y duplicados. | [Código](assets/app.js) | Verificar catálogos por libro y cómo aparecen en formularios y reportes. |
+## Actualización y firma
 
-## Reportes y planificación
+- **WebView 1 → Flutter 2.** Ensayo de la épica #21, con el mismo paquete y la misma firma. La extracción de `saldo-v1` conservó 1 libro, 2 cuentas y 3 movimientos. Banco quedó en ₡18.500 y Efectivo en ₡15.000. La reapertura conservó los datos y la marca de importación.
+- **Flutter 2 → Flutter 3.** Se guardó una copia JSON previa. El certificado SHA-256 del APK firmado coincidió con el de la instalación anterior. La actualización conservó el libro activo, 2 cuentas, 3 movimientos, los saldos de ₡18.500 y ₡15.000 y una sola marca de importación. Verificá el procedimiento reproducible en el [README de Flutter](flutter_app/README.md#actualizar-desde-webview-y-conservar-los-datos).
+- **Recuperación.** Una prueba inyecta un error al insertar movimientos durante la importación WebView. Se revierte la escritura y queda habilitado el reintento. El siguiente intento guarda datos y marca. Repetirlo conserva una sola copia.
 
-| Flujo | Entradas | Resultado actual | Evidencia | Pendiente |
-| --- | --- | --- | --- | --- |
-| Reportes | Período, rango de fechas, cuenta y agrupación por categoría, cuenta, miembro o etiqueta | Suma ingresos y gastos por separado usando la tasa guardada en cada movimiento. El rango explícito reemplaza el filtro mensual. El filtro de cuenta incluye origen y destino. Muestra barras y totales para las filas filtradas y grafica el patrimonio de todo el libro con tasas actuales en las fechas de la vista. | [Código](assets/app.js) | Comparar los cuatro agrupamientos, límites de fechas y efecto de cambiar una tasa sobre totales y gráfico. |
-| Crear o editar presupuesto | Nombre, límite en moneda base, fechas, filtro de inclusión o exclusión por categoría, período fijo, semanal o mensual y acumulación | Muestra gasto y disponible. Si acumula, suma los límites de períodos anteriores y resta sus gastos. Los gastos se convierten con sus tasas guardadas. | [Código de presupuestos](assets/app.js) y [cálculo de períodos](assets/periodos.js) | Probar fin de mes, primer día de semana presupuestaria, exclusión de categoría y arrastre positivo y negativo. |
-| Crear meta y aportar | Nombre, objetivo en moneda de destino, cuenta, fecha, plan libre, semanal o de 52 semanas, y datos de transferencia del aporte | Muestra pauta de aportes y progreso. Cada aporte se guarda como transferencia vinculada a la meta. El progreso suma los importes recibidos. | [Código del formulario](assets/app.js) y [resumen](assets/organizar.js) | Probar aporte multimoneda, edición, borrado y cálculo de cada plan. |
-| Programar o detener recurrencia | Datos del movimiento, fecha inicial y frecuencia diaria, semanal o mensual | Procesa los vencimientos de todos los libros al iniciar o volver a la app y adelanta la próxima fecha. La frecuencia mensual conserva el día ancla cuando existe. Detener conserva los registros ya generados. | Node comprueba enero a abril con ancla 31 y reprocesamiento sin duplicados. [Código](assets/model.js) | Verificar frecuencia diaria y semanal, reapertura tras varios vencimientos y confirmación al detener. |
-| Programar o quitar recordatorio | Mensaje, fecha y hora, frecuencia única, diaria o semanal | Programa un aviso local en Android. Quitar cancela el aviso. | [Código del formulario](assets/organizar.js) y [receptor Android](src/Aviso.java) | Probar entrega con la app cerrada, permiso concedido o denegado, cancelación y restauración desde copia. |
-| Proyección | Patrimonio a hoy y movimientos de los últimos 30 días, incluido hoy | Estima a 30, 60 y 90 días sumando al patrimonio el flujo neto diario extrapolado. | [Código](assets/organizar.js) | Comparar proyección con flujo positivo, negativo y cero usando fechas fijas. |
-
-## Archivos y Android
-
-| Flujo | Entradas | Resultado actual | Evidencia | Pendiente |
-| --- | --- | --- | --- | --- |
-| Adjuntar comprobante | Imagen elegida en un movimiento | Guarda JPEG con lado máximo de 900 px. Editar sin seleccionar otra imagen conserva la anterior. Incluido en la copia JSON. | [Código del formulario](assets/app.js) y [validador JSON](assets/copia.js) | Probar selector, reemplazo, imagen inválida y comprobante tras restaurar. |
-| Previsualizar, exportar o guardar plantilla CSV | Libro, período y filtros de importe en moneda base, miembro y categoría | Muestra total y hasta seis filas. Guarda el CSV filtrado o una plantilla con encabezado. Android usa el selector de guardado. | Android registra exportación de CSV propio. [Código de filtros](assets/organizar.js) y [serialización](assets/app.js) | Comparar conteo y filas con filtros, verificar la plantilla y cancelar selección. |
-| Importar CSV | Archivo con encabezado propio y nombres de cuentas ya existentes en el libro activo | Prevalida filas, muestra cantidad y hasta ocho ejemplos, y agrega registros al confirmar. Recalcula tasas y conversión con las cuentas actuales. Reimportar agrega movimientos otra vez. | Node comprueba comas, comillas escapadas y CSV incompleto. Android registra importación de tres movimientos. [Código](assets/app.js) | Verificar encabezado incorrecto, cuenta ausente, archivo con una fila inválida y cancelación sin cambios. |
-| Guardar copia JSON | Estado local completo | Escribe `saldo-local.json` con versión 1, todos los libros y el identificador del libro activo. | [Código](assets/app.js) | Verificar una copia de varios libros con comprobantes, cuentas en distintas monedas y recordatorios. |
-| Restaurar copia JSON | Archivo versión 1 con libro activo válido y referencias coherentes | Valida antes de sustituir todos los libros, vuelve a Movimientos y reprograma los avisos en Android. Acepta copias antiguas sin lista de recordatorios. | Node comprueba una copia válida y rechazo de ancla recurrente inválida. Android registra restauración de una copia anterior. | Probar JSON malformado, versión y referencias inválidas, copia antigua y conservación del estado ante rechazo. |
-| Persistencia local | Cambios en el libro, cierre y reapertura | Persiste los libros y el activo en `localStorage`, clave `saldo-v1`. Si falla una mutación, recupera el estado anterior en memoria. | Android registra cierre forzado y reapertura en modo avión con movimientos conservados. [Código](assets/app.js) | Probar error de escritura y extracción del WebView en la etapa de migración. |
-| Bloqueo de la app | Opción de bloqueo y autenticación del dispositivo | Configura la protección opcional y solicita autenticación al volver a la app cuando corresponde. | [Código Android](src/Bloqueo.java) | Probar habilitar, desbloquear, cancelar y desactivar, con y sin credenciales del dispositivo. |
-
-## Escenarios de referencia reproducibles
-
-- **Transferencia con cargo**. Con Banco en ₡29.000 y Efectivo en ₡5.000, transferí ₡10.000 con cargo de ₡500. Quedan ₡18.500 y ₡15.000, respectivamente. Editar a ₡8.000 sin agregar otro cargo deja ₡20.500 y ₡13.000. Al borrar la transferencia quedan ₡28.500 y ₡5.000. En ambos pasos el cargo sigue visible como un gasto de ₡500.
-- **Conversión y cambio de tasa**. Con USD a ₡500, transferir ₡2.000 acredita USD 4. Para la verificación pendiente, registrá además un gasto de USD 2 antes de cambiar la tasa a ₡550. El total histórico de ese gasto debe seguir en ₡1.000, mientras que el patrimonio usa ₡550 por dólar en la consulta.
-- **Recurrencia mensual**. Procesar una serie iniciada el 31 de enero de 2026 hasta el 31 de marzo genera 31 de enero, 28 de febrero y 31 de marzo. La próxima fecha es el 30 de abril. Repetir el procesamiento con la misma fecha conserva tres movimientos.
-- **CSV y copia**. El encabezado CSV es `date,type,account,to,value,category,member,tag,note`. Prepará una nota con coma y comillas, una transferencia en dos monedas y una copia JSON del libro. Compará el CSV importado con las tasas del libro de destino. Para recuperar tasas históricas, comprobantes y relaciones de metas, usá la copia JSON.
-
-## Ejecución de la línea base
-
-Desde la raíz del repositorio, el 20 de noviembre de 2026.
+## Verificaciones de entrega
 
 | Comando | Resultado |
 | --- | --- |
-| `node --version` | `v24.19.0` |
-| `node pruebas.cjs` | Código de salida 0. Pasaron las aserciones de lógica y lectura de archivos del conjunto existente. |
+| `dart format --output=none --set-exit-if-changed lib test` | Formato verificado. |
+| `flutter analyze --no-pub` | Análisis sin hallazgos. |
+| `flutter test --no-pub` | Pasaron las 28 pruebas automatizadas. |
+| `node test/referencia_webview/pruebas.cjs` | Pasaron las aserciones de la línea base. |
+| `flutter build apk --debug --no-pub` y `apksigner verify --print-certs` | Se compilaron los APK con identificador de desarrollo y con identificador de actualización. Se verificaron nombre de versión, código, paquete y certificado. |
 
-Las verificaciones Android citadas corresponden a las ejecuciones previas registradas en el estado del proyecto.
+Los comandos se ejecutan desde `flutter_app`. En Android, el ensayo usó el emulador aislado **SaldoIntegracion**, API 35, y la clave de laboratorio. Para validar sin conexión, activá modo avión y apagá Wi‑Fi antes de registrar un gasto. Cerrá la app, volvé a abrirla y comprobá que el saldo y el reporte incluyan el gasto.
+
+## Diferencias y alcance
+
+- Una instalación nueva de Flutter muestra el estado vacío hasta crear el primer libro. Para actualizar desde WebView, la prueba usa un libro existente y una copia previa.
+- Flutter valida que la fecha exista en el calendario. WebView aceptaba algunos valores inválidos por su formato.
+- Los reportes y CSV permiten dejar el mes vacío para consultar todos los períodos. Los importes exportados respetan las unidades originales del movimiento, mientras que el filtro de importes usa la moneda base.
+- Las verificaciones manuales se concentraron en Android 15, credencial por PIN y datos ficticios. Queda pendiente comprobar biometría en hardware físico y probar otras versiones de Android.

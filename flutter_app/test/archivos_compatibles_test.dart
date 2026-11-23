@@ -13,7 +13,7 @@ const hoy = '2026-11-23';
 
 const fuente = r'''
   const fs=require("node:fs"), vm=require("node:vm");
-  const código=["model.js","copia.js"].map(k=>fs.readFileSync("../assets/"+k,"utf8")).join("\n");
+  const código=["model.js","copia.js"].map(k=>fs.readFileSync("test/referencia_webview/"+k,"utf8")).join("\n");
   const datos=vm.runInNewContext(código + [
     "const libro=makeBook('Casa');",
     "libro.id='libro';",
@@ -66,7 +66,7 @@ void main() {
       r'''
       const fs=require("node:fs"), vm=require("node:vm");
       const copia=JSON.parse(process.argv[1]);
-      const modelo=["model.js","copia.js"].map(k=>fs.readFileSync("../assets/"+k,"utf8")).join("\n");
+      const modelo=["model.js","copia.js"].map(k=>fs.readFileSync("test/referencia_webview/"+k,"utf8")).join("\n");
       vm.runInNewContext(modelo+"\nvalidateBackup(copia);",{copia,crypto:require("node:crypto").webcrypto});
     ''',
       exportado,

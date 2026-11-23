@@ -10,7 +10,11 @@ import '../datos/repositorio_sqlite.dart';
 import '../dominio/fechas.dart';
 import '../dominio/identificador.dart';
 import '../dominio/importes.dart';
+import '../avanzadas/dominio/reportes.dart';
+import '../libros/dominio/catalogos.dart';
 import '../libros/dominio/libros.dart';
+import '../libros/presentacion/pantalla_catalogos.dart';
+import '../movimientos/dominio/actividad.dart';
 import '../libros/dominio/saldos.dart';
 import '../movimientos/aplicacion/operar_movimientos.dart';
 import '../movimientos/dominio/movimiento.dart';
@@ -25,6 +29,7 @@ typedef _Estado = ({
   List<Cuenta> cuentas,
   List<Movimiento> movimientos,
   String? errorAgenda,
+  Map<TipoCatalogo, List<String>> catalogos,
 });
 
 const _tiposCuenta = [
@@ -36,11 +41,6 @@ const _tiposCuenta = [
   'Por cobrar',
   'Por pagar',
 ];
-const _tiposMovimiento = {
-  TipoMovimiento.ingreso: 'Ingreso',
-  TipoMovimiento.gasto: 'Gasto',
-  TipoMovimiento.transferencia: 'Transferencia',
-};
 
 class PantallaFinanzas extends StatefulWidget {
   const PantallaFinanzas({super.key, required this.abrir});
@@ -54,6 +54,9 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
   late Future<_Estado> _estado = _cargar();
   RepositorioSqlite? _repo;
   late final AppLifecycleListener _ciclo;
+  String? _libroActividad;
+  String _mes = '';
+  String _busqueda = '';
 
   @override
   void initState() {
@@ -84,6 +87,9 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
       errorAgenda: errorAgenda,
       libros: libros,
       libro: libro,
+      catalogos: libro == null
+          ? <TipoCatalogo, List<String>>{}
+          : await repo.catalogos(libro.id),
       cuentas: libro == null ? <Cuenta>[] : await repo.cuentas(libro.id),
       movimientos: libro == null
           ? <Movimiento>[]
@@ -225,6 +231,7 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
     var categoriaComision = 'Comisión';
     var categoria = anterior?.categoria ?? 'Otros';
     final categorias = {
+      ...datos.catalogos[TipoCatalogo.categoria] ?? const <String>[],
       'Alimentación',
       'Transporte',
       'Hogar',
@@ -261,7 +268,7 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
             })
           else ...[
             if (anterior == null)
-              opcion('Tipo de movimiento', tipo, _tiposMovimiento, (v) {
+              opcion('Tipo de movimiento', tipo, nombresMovimiento, (v) {
                 tipo = v!;
                 actualizar();
               }),
@@ -363,8 +370,18 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
                         cambiar: (v) => comprobante = v,
                       ),
                       if (prestamo == null) ...[
-                        texto('Miembro', miembro, (v) => miembro = v),
-                        texto('Etiqueta', etiqueta, (v) => etiqueta = v),
+                        categoriaSugerida(
+                          'Miembro',
+                          miembro,
+                          datos.catalogos[TipoCatalogo.miembro] ?? const [],
+                          (v) => miembro = v,
+                        ),
+                        categoriaSugerida(
+                          'Etiqueta',
+                          etiqueta,
+                          datos.catalogos[TipoCatalogo.etiqueta] ?? const [],
+                          (v) => etiqueta = v,
+                        ),
                       ],
                     ],
                   )
@@ -437,6 +454,21 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
 
   Widget _contenido(_Estado datos) {
     final libro = datos.libro;
+    if (_libroActividad != libro?.id) {
+      _libroActividad = libro?.id;
+      _mes = fechaLocal(DateTime.now()).substring(0, 7);
+      _busqueda = '';
+    }
+    final periodo = buscarActividad(
+      datos.movimientos,
+      datos.cuentas,
+      mes: _mes,
+    );
+    final visibles = buscarActividad(
+      periodo,
+      datos.cuentas,
+      busqueda: _busqueda,
+    );
     final tema = Theme.of(context);
     final colores = tema.colorScheme;
     final saldo = Saldos(datos.cuentas, datos.movimientos, '9999-12-31');
@@ -598,6 +630,13 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
                         ),
                       ),
                     ),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.label_outline),
+                      label: const Text('Catálogos'),
+                      onPressed: () => _abrirAvanzadas(
+                        PantallaCatalogos(repo: datos.repo, libro: libro.id),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -642,12 +681,35 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
                   child: const Text('Nuevo movimiento'),
                 ),
               ),
-              if (datos.movimientos.isEmpty)
+              Column(
+                key: ValueKey(libro.id),
+                spacing: 8,
+                children: [
+                  texto(
+                    'Mes de movimientos (AAAA-MM)',
+                    _mes,
+                    (v) => setState(() {
+                      _mes = v;
+                    }),
+                    ayuda: 'Vacío para todos los meses',
+                  ),
+                  texto(
+                    'Buscar movimientos',
+                    _busqueda,
+                    (v) => setState(() {
+                      _busqueda = v;
+                    }),
+                    icono: Icons.search,
+                  ),
+                  _TotalesPeriodo(periodo: periodo, moneda: libro.moneda),
+                ],
+              ),
+              if (visibles.isEmpty)
                 const MensajeInterfaz(
                   'Sin movimientos',
                   Icons.receipt_long_outlined,
                 ),
-              for (final m in datos.movimientos.reversed)
+              for (final m in visibles.reversed)
                 Card(
                   child: ListTile(
                     leading: switch (m.tipo) {
@@ -666,7 +728,7 @@ class _PantallaFinanzasState extends State<PantallaFinanzas> {
                       ),
                     },
                     title: Text(
-                      '${_tiposMovimiento[m.tipo]} · ${porId[m.cuenta]!.moneda} ${formatearImporte(m.importe)}',
+                      '${nombresMovimiento[m.tipo]} · ${porId[m.cuenta]!.moneda} ${formatearImporte(m.importe)}',
                     ),
                     subtitle: Text(
                       '${m.fecha} · ${m.categoria}\n'
@@ -749,5 +811,30 @@ class _VistaImporte extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _TotalesPeriodo extends StatelessWidget {
+  const _TotalesPeriodo({required this.periodo, required this.moneda});
+  final List<Movimiento> periodo;
+  final String moneda;
+  @override
+  Widget build(BuildContext context) {
+    try {
+      final ingresos = formatearImporte(
+        totalBase(periodo, TipoMovimiento.ingreso),
+      );
+      final gastos = formatearImporte(totalBase(periodo, TipoMovimiento.gasto));
+      return Wrap(
+        spacing: 12,
+        runSpacing: 4,
+        children: [
+          Text('Ingresos $moneda $ingresos'),
+          Text('Gastos $moneda $gastos'),
+        ],
+      );
+    } on FormatException {
+      return const Text('Los totales del período exceden el rango admitido.');
+    }
   }
 }

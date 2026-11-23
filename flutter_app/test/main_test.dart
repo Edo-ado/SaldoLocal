@@ -84,6 +84,10 @@ void main() {
         tester.view.resetViewInsets();
         await esperar(tester, find.textContaining('CRC 18500.00'));
         await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.textContaining('CRC 15000.00'),
+          100,
+        );
         expect(find.textContaining('CRC 15000.00'), findsOneWidget);
         expect((await repo.movimientos((await repo.libroActivo())!)).length, 2);
       });

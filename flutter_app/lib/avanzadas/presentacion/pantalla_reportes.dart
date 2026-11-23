@@ -6,6 +6,7 @@ import '../../libros/dominio/libros.dart';
 import '../../movimientos/dominio/movimiento.dart';
 import '../../presentacion/formularios.dart';
 import '../dominio/reportes.dart';
+import '../dominio/proyeccion.dart';
 
 const agrupaciones = {
   Agrupar.categoria: 'Categoría',
@@ -83,6 +84,45 @@ class _PantallaReportesState extends State<PantallaReportes> {
     }
   }
 
+  Future<void> _proyeccion() async {
+    Widget contenido;
+    try {
+      final valores = proyectar(widget.cuentas, widget.movimientos, hoy);
+      String dinero(int monto) =>
+          '${widget.libro.moneda} ${formatearImporte(monto)}';
+      contenido = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            title: const Text('Flujo neto de los últimos 30 días'),
+            subtitle: Text(dinero(valores.flujo)),
+          ),
+          for (final valor in valores.estimaciones.entries)
+            ListTile(
+              title: Text('En ${valor.key} días'),
+              trailing: Text(dinero(valor.value)),
+            ),
+        ],
+      );
+    } on FormatException catch (error) {
+      contenido = Text(error.message);
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Proyección'),
+        scrollable: true,
+        content: contenido,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cerrar'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     Reporte datos;
@@ -124,6 +164,14 @@ class _PantallaReportesState extends State<PantallaReportes> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: _proyeccion,
+              icon: const Icon(Icons.trending_up),
+              label: const Text('Proyección'),
+            ),
+          ),
           Text('$rango · ${nombres[cuenta] ?? 'Todas las cuentas'}'),
           const SizedBox(height: 12),
           opcion(
