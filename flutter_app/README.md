@@ -4,6 +4,8 @@
 
 Saldo Local guarda los datos en SQLite en el dispositivo. Permite trabajar sin conexión con libros, cuentas en varias monedas, ingresos, gastos, transferencias, préstamos, reportes, presupuestos, metas, recurrencias y recordatorios. Desde **Archivos y privacidad** se pueden guardar o restaurar copias, intercambiar CSV y activar el bloqueo del dispositivo.
 
+[Preparar el entorno de desarrollo con o sin una IA](../README.md#instalación-y-configuración-con-una-ia)
+
 ## Instalar desde un APK
 
 El APK admite Android 7.0 o posterior. La validación de esta entrega se realizó en Android 15.
@@ -60,36 +62,6 @@ Confirmá que el SHA-256 del certificado coincide en ambos APK antes de instalar
 | Archivos y privacidad | Guardá copias JSON y exportá, filtrá o importá CSV. Adjuntá comprobantes desde **Más detalles** de un movimiento. El bloqueo opcional requiere credenciales del dispositivo en Android 11 o posterior. |
 
 El JSON versión 1 contiene todos los libros e incluye tasas históricas, comprobantes y planificación. El CSV opera sobre el libro activo y las cuentas se identifican por nombre. Al importarlo, la conversión usa las tasas vigentes. Las copias exportadas son archivos de texto legible. Conservalas en un lugar privado.
-
-## Preparar el entorno de desarrollo
-
-1. Instalá **Flutter 3.47.5 estable** (Dart 3.13.4) y **Node.js**. Agregá ambos al `PATH`. Node.js ejecuta la referencia WebView durante las pruebas. [Archivo oficial de Flutter](https://docs.flutter.dev/install/archive)
-2. Instalá Android Studio y su JDK. Desde SDK Manager instalá Android SDK Platform 36, Build-Tools 36.0.0, Platform-Tools, Command-line Tools y NDK 28.2.13676358. Para probar, iniciá un AVD Android o conectá un dispositivo con depuración USB.
-3. Desde `flutter_app`, comprobá licencias, entorno y dispositivos. [Configuración Android para Flutter](https://docs.flutter.dev/platform-integration/android/setup)
-
-```powershell
-flutter --version
-flutter doctor --android-licenses
-flutter doctor -v
-flutter devices
-node --version
-flutter pub get
-```
-
-## Ejecutar, probar y compilar
-
-Desde `flutter_app`:
-
-```powershell
-dart format --output=none --set-exit-if-changed lib test
-flutter analyze
-flutter test
-node test/referencia_webview/pruebas.cjs
-flutter run -d SERIE_DEL_DISPOSITIVO
-flutter build apk --debug
-```
-
-El APK de desarrollo se genera en `build/app/outputs/flutter-apk/app-debug.apk`. Las pruebas comparan importes, fechas, reportes y copias con JavaScript, y comprueban persistencia, integridad e interacción con la interfaz Flutter. Para reproducir la validación manual y consultar sus límites, abrí la [matriz de paridad](../MATRIZ-PARIDAD.md).
 
 ## Arquitectura y colaboración
 
