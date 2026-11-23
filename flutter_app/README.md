@@ -63,9 +63,11 @@ Confirmá que el SHA-256 del certificado coincide en ambos APK antes de instalar
 
 El JSON versión 1 contiene todos los libros e incluye tasas históricas, comprobantes y planificación. El CSV opera sobre el libro activo y las cuentas se identifican por nombre. Al importarlo, la conversión usa las tasas vigentes. Las copias exportadas son archivos de texto legible. Conservalas en un lugar privado.
 
-## Compilar para iPhone (experimental)
+## Instalar en un iPhone sin Mac
 
-El proyecto incluye la carpeta `ios/` (identificador `cr.lab.saldolocalFlutter`, iOS 15 o posterior). La app solo se puede compilar en un Mac con Xcode; en Windows y Linux no es posible. Estado actual:
+El proyecto incluye la carpeta `ios/` (identificador `cr.lab.saldolocalFlutter`, iOS 15 o posterior). Apple solo permite compilar en macOS, pero no hace falta tener un Mac: un servidor macOS de GitHub Actions compila la app y la firmás e instalás desde Windows con tu Apple ID gratuito. Esta ruta se ensayó con un iPhone con iOS 27.0.1 y Sideloadly 0.72: la compilación en GitHub terminó bien y la instalación se completó. Es experimental: no se ha confirmado el funcionamiento de la app en el teléfono ni el uso prolongado.
+
+### Qué funciona en iPhone
 
 | Función | iPhone |
 | --- | --- |
@@ -76,7 +78,63 @@ El proyecto incluye la carpeta `ios/` (identificador `cr.lab.saldolocalFlutter`,
 
 Estas funciones dependen de código nativo en Kotlin (`android/app/src/main/kotlin`). Para llevarlas a iPhone hay que implementarlas en Swift o con complementos de Flutter, por ejemplo `file_picker`, `share_plus`, `image_picker`, `local_auth` y `flutter_local_notifications`. Esa parte no se ha probado.
 
-Pasos en un Mac con Xcode y CocoaPods:
+### Requisitos
+
+| Dónde | Qué necesitás |
+| --- | --- |
+| PC con Windows | [iTunes](https://www.apple.com/itunes/) de apple.com, no la versión de la Microsoft Store, que instala los controladores del iPhone. [Sideloadly](https://sideloadly.io/) para firmar e instalar. [GitHub CLI](https://cli.github.com/) (`gh`) con sesión iniciada si querés ejecutar y descargar desde la terminal. Un cable USB que transmita datos. |
+| iPhone | iOS 15 o posterior. Modo desarrollador activado desde iOS 16. |
+| Cuentas | Un Apple ID gratuito, sin tarjeta. Conviene usar uno aparte del principal. Acceso al repositorio en GitHub. |
+
+Verificá las descargas: el instalador de iTunes tiene firma digital de Apple Inc. y se comprueba con `Get-AuthenticodeSignature`. Sideloadly no está firmado para Windows, así que descargalo solo de `sideloadly.io` y confirmá la versión. Si usás `winget`, su suma SHA-256 puede estar desactualizada respecto del sitio.
+
+### Paso 1: compilar el IPA en GitHub
+
+El flujo [`ipa-iphone.yml`](../.github/workflows/ipa-iphone.yml) compila la app sin firmar y publica `SaldoLocal.ipa` como artefacto `SaldoLocal-ipa`, que se conserva 7 días. Se ejecuta a mano y tarda unos 10 minutos.
+
+- **Desde GitHub:** abrí la pestaña **Actions**, elegí **Compilar IPA para iPhone**, pulsá **Run workflow** y descargá el artefacto al terminar.
+- **Desde la terminal:**
+
+```sh
+gh workflow run ipa-iphone.yml --ref main
+gh run list --workflow ipa-iphone.yml --limit 1
+gh run watch ID_DE_LA_EJECUCION --exit-status
+gh run download ID_DE_LA_EJECUCION -n SaldoLocal-ipa -D ipa
+```
+
+Comprobá que `ipa/SaldoLocal.ipa` exista y que contenga `Payload/Runner.app`. Si la compilación falla, abrí el registro de la ejecución, corregí la causa y volvé a ejecutarla. Los minutos de macOS cuentan diez veces en repositorios privados, y una compilación consume unos diez minutos de macOS.
+
+### Paso 2: preparar el iPhone
+
+1. Conectalo por USB, desbloquealo y tocá **Confiar** cuando pregunte si confiás en la computadora.
+2. En iOS 16 o posterior, activá **Ajustes, Privacidad y seguridad, Modo desarrollador**. Pide reiniciar. Al volver, confirmá el aviso.
+
+### Paso 3: firmar e instalar con Sideloadly
+
+1. Abrí Sideloadly. Arriba debe aparecer tu iPhone en **iDevice**.
+2. Arrastrá `SaldoLocal.ipa` sobre el icono grande «IPA» de la izquierda.
+3. Escribí tu Apple ID y pulsá **Start**.
+4. Escribí la contraseña cuando se pida y, si tu cuenta tiene verificación en dos pasos, el código que llega a tu dispositivo.
+5. Esperá a que termine. La app aparece en la pantalla de inicio.
+
+### Paso 4: confiar en el certificado
+
+En el iPhone, abrí **Ajustes, General, VPN y gestión de dispositivos**, tocá tu Apple ID y elegí **Confiar**. Hasta entonces la app no abre. Después abrí **Saldo Local**, creá un libro y probá con datos ficticios.
+
+### Caducidad y límites
+
+- Con un Apple ID gratuito la app **caduca a los 7 días**. Para renovarla, repetí el paso 3 con el mismo `.ipa` desde la misma PC con el mismo Apple ID, sin desinstalarla. Eso normalmente conserva los datos, pero no se ha verificado en esta app, y en iPhone no hay copias de seguridad porque Archivos no está disponible. Usá datos que puedas volver a crear. Si el artefacto ya venció, volvé a ejecutar el flujo.
+- Apple limita a 3 las apps instaladas así a la vez y a 10 los identificadores de app nuevos por semana.
+- Si desinstalás la app, se pierden los datos locales.
+- Para evitar la caducidad semanal hace falta el Apple Developer Program, de pago, que permite TestFlight y la App Store.
+
+### Delegarlo a una IA
+
+La [guía del README principal](../README.md#5-instalar-en-un-iphone-sin-mac) incluye un pedido listo para copiar. El asistente puede ejecutar el flujo, descargar el `.ipa` y abrir Sideloadly. No puede escribir tu contraseña ni tus códigos de verificación, ni activar el Modo desarrollador ni confiar en el certificado, porque esos pasos se hacen en el teléfono. Si trabaja en un entorno remoto, el `.ipa` queda en ese entorno y vos tenés que instalarlo desde tu PC con Sideloadly.
+
+### Compilar con un Mac
+
+Si tenés un Mac con Xcode y CocoaPods, no necesitás el flujo de GitHub:
 
 ```sh
 cd flutter_app

@@ -106,4 +106,14 @@ Para desarrollar con depuración y recarga en caliente, ejecutá `flutter run -d
 
 La compilación habitual usa el identificador `cr.lab.saldolocal_flutter` y firma de depuración. El perfil `release` también usa la firma de depuración en la configuración actual. Para distribuir, el titular debe configurar el identificador y la firma de publicación en Android. Si ADB devuelve `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, verificá el identificador y la firma del APK instalado. Conservá esa instalación y usá un destino de pruebas limpio o un APK con la firma compatible. Para ensayar la actualización WebView, seguí [el procedimiento de migración y firma](flutter_app/README.md#actualizar-desde-webview-y-conservar-los-datos). Mantené fuera de Git las claves, las contraseñas, `local.properties` y los archivos de compilación.
 
+### 5. Instalar en un iPhone sin Mac
+
+Esta ruta sirve para tener la app en un iPhone desde una PC con Windows, sin Mac y sin pagar. GitHub compila la app en un servidor macOS y vos firmás e instalás el archivo `.ipa` con tu Apple ID gratuito. La app instalada así **caduca a los 7 días** y se renueva repitiendo la instalación. Funcionan libros, cuentas, movimientos, reportes, presupuestos y metas. Copias, CSV, fotos de comprobantes, bloqueo y avisos siguen siendo solo de Android. El detalle y los límites están en [la sección de iPhone de la guía de Flutter](flutter_app/README.md#instalar-en-un-iphone-sin-mac).
+
+Copiá este pedido al asistente:
+
+> Prepará Saldo Local para mi iPhone siguiendo la sección «Instalar en un iPhone sin Mac» de `flutter_app/README.md`. Detectá el sistema operativo, si `gh` tiene sesión iniciada y si hay un iPhone conectado por USB. Ejecutá en GitHub el flujo `ipa-iphone.yml` y esperá a que termine. Descargá el artefacto `SaldoLocal-ipa` en una carpeta nueva y comprobá que contenga `Payload/Runner.app`. Antes de descargar cualquier instalador, decime el nombre, el origen y el tamaño y esperá mi confirmación. Verificá la firma digital de iTunes con `Get-AuthenticodeSignature`. Sideloadly no está firmado: descargalo solo de `sideloadly.io` y mostrame la versión. No instales nada sin mi permiso. No escribas mi Apple ID, mi contraseña ni mis códigos de verificación: pedime que los escriba yo en Sideloadly. Guiame para activar el Modo desarrollador, confiar en la computadora y confiar en el certificado desde el iPhone, que solo se puede hacer en el teléfono. Si el flujo de GitHub falla, leé el registro, corregí la causa y volvé a ejecutarlo. Informame cada paso que hayas hecho, cada paso que me toque a mí y la fecha en que caduca la instalación.
+
+El asistente puede ejecutar el flujo, descargar el `.ipa` y abrir Sideloadly. No puede escribir tu contraseña ni tus códigos de verificación, ni aceptar mensajes en el teléfono: esos pasos son tuyos.
+
 [Instalar desde un APK, actualizar desde WebView y usar la app](flutter_app/README.md)
