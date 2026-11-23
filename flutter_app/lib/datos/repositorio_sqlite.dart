@@ -10,6 +10,7 @@ import '../avanzadas/dominio/agenda.dart';
 import '../dominio/fechas.dart';
 import '../dominio/importes.dart';
 import '../dominio/identificador.dart';
+import '../libros/dominio/catalogos.dart';
 import '../libros/dominio/libros.dart';
 import '../movimientos/aplicacion/operar_movimientos.dart';
 import '../movimientos/dominio/movimiento.dart';
@@ -291,6 +292,14 @@ class RepositorioSqlite implements RepositorioLibros, RepositorioMovimientos {
     final registros = preparar(await _cuentas(tx, libro), previo);
     for (final (i, registro) in registros.indexed) {
       final valores = _valores(libro, registro);
+      final etiqueta = registro.etiqueta.trim();
+      if (etiqueta.isNotEmpty) {
+        await tx.insert('catalogos', {
+          'libro': libro,
+          'tipo': 'etiqueta',
+          'nombre': etiqueta,
+        }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      }
       if (registro.meta != null) {
         final meta = await tx.query(
           'metas',
@@ -320,6 +329,34 @@ class RepositorioSqlite implements RepositorioLibros, RepositorioMovimientos {
         await tx.insert('movimientos', valores);
       }
     }
+  });
+
+  Future<Map<TipoCatalogo, List<String>>> catalogos(String libro) async {
+    final filas = await _db.query(
+      'catalogos',
+      where: 'libro=?',
+      whereArgs: [libro],
+      orderBy: 'nombre',
+    );
+    return {
+      for (final tipo in TipoCatalogo.values)
+        tipo: [
+          for (final fila in filas.where((f) => f['tipo'] == tipo.name))
+            fila['nombre'] as String,
+        ],
+    };
+  }
+
+  Future<void> agregarCatalogo(
+    String libro,
+    TipoCatalogo tipo,
+    String nombre,
+  ) => _escribir((tx) async {
+    await tx.insert('catalogos', {
+      'libro': libro,
+      'tipo': tipo.name,
+      'nombre': _nombre(nombre),
+    });
   });
 
   @override

@@ -184,10 +184,9 @@ void main() {
         r"""
       const fs = require("node:fs");
       const vm = require("node:vm");
-      const modelo = fs.readFileSync("../assets/model.js", "utf8");
-      const periodos = fs.readFileSync("../assets/periodos.js", "utf8");
-      const app = fs.readFileSync("../assets/app.js", "utf8");
-      const reportes = app.slice(app.indexOf("const dated ="), app.indexOf("// Construye la fila"));
+      const modelo = fs.readFileSync("test/referencia_webview/model.js", "utf8");
+      const periodos = fs.readFileSync("test/referencia_webview/periodos.js", "utf8");
+      const reportes = fs.readFileSync("test/referencia_webview/reportes.js", "utf8");
       const datos = {
         accounts: [
           {id:"banco", initial:10000, opened:"2026-01-01", rate:1},

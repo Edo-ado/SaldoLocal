@@ -1,3 +1,5 @@
+import '../../avanzadas/dominio/reportes.dart';
+import '../../dominio/fechas.dart';
 import '../../dominio/identificador.dart';
 import '../../dominio/importes.dart';
 import '../../libros/dominio/libros.dart';
@@ -145,4 +147,33 @@ String exportarCsv(List<Cuenta> cuentas, List<Movimiento> movimientos) {
             fila.map((valor) => '"${valor.replaceAll('"', '""')}"').join(','),
       )
       .join('\r\n');
+}
+
+List<Movimiento> filtrarExportacionCsv(
+  Iterable<Movimiento> movimientos, {
+  String mes = '',
+  String minimo = '',
+  String maximo = '',
+  String miembro = '',
+  String categoria = '',
+}) {
+  final periodo = mes.trim();
+  if (periodo.isNotEmpty) validarFecha('$periodo-01');
+  final inferior = minimo.trim().isEmpty ? null : evaluarImporte(minimo) / 100;
+  final superior = maximo.trim().isEmpty ? null : evaluarImporte(maximo) / 100;
+  if (inferior != null && superior != null && inferior > superior) {
+    throw const FormatException(
+      'El importe mínimo debe ser menor o igual al máximo.',
+    );
+  }
+  return movimientos
+      .where(
+        (m) =>
+            (periodo.isEmpty || m.fecha.startsWith('$periodo-')) &&
+            (miembro.isEmpty || m.miembro == miembro) &&
+            (categoria.isEmpty || m.categoria == categoria) &&
+            (inferior == null || importeBase(m) >= inferior) &&
+            (superior == null || importeBase(m) <= superior),
+      )
+      .toList();
 }

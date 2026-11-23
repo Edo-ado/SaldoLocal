@@ -10,7 +10,7 @@ const context = vm.createContext({
 });
 for (const name of ["model", "copia"])
   vm.runInContext(
-    fs.readFileSync(path.join(__dirname, "assets", name + ".js"), "utf8"),
+    fs.readFileSync(path.join(__dirname, name + ".js"), "utf8"),
     context,
   );
 vm.runInContext(

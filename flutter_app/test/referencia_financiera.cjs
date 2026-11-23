@@ -1,7 +1,7 @@
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { runInNewContext } = require("node:vm");
-const codigo = readFileSync(join(__dirname, "../../assets/model.js"), "utf8");
+const codigo = readFileSync(join(__dirname, "referencia_webview/model.js"), "utf8");
 
 const resultado = runInNewContext(codigo + `
   const expresiones = ["2+3*4-1", "-8/4/2", "10-3-2", "1,25 * 3",
