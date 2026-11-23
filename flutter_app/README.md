@@ -63,6 +63,30 @@ Confirmá que el SHA-256 del certificado coincide en ambos APK antes de instalar
 
 El JSON versión 1 contiene todos los libros e incluye tasas históricas, comprobantes y planificación. El CSV opera sobre el libro activo y las cuentas se identifican por nombre. Al importarlo, la conversión usa las tasas vigentes. Las copias exportadas son archivos de texto legible. Conservalas en un lugar privado.
 
+## Compilar para iPhone (experimental)
+
+El proyecto incluye la carpeta `ios/` (identificador `cr.lab.saldolocalFlutter`, iOS 15 o posterior). La app solo se puede compilar en un Mac con Xcode; en Windows y Linux no es posible. Estado actual:
+
+| Función | iPhone |
+| --- | --- |
+| Libros, cuentas, movimientos, reportes, presupuestos y metas | Disponible. Usa Dart y SQLite (`sqflite`), sin código nativo propio. |
+| Archivos (copias JSON, CSV), comprobantes con foto y bloqueo con credenciales | No disponible. Muestra «Esta función está disponible en Android». |
+| Recordatorios con aviso del sistema | No disponible. Las recurrencias vencidas se siguen generando al abrir la app. |
+| Migración desde WebView | No aplica. Solo existió en Android. |
+
+Estas funciones dependen de código nativo en Kotlin (`android/app/src/main/kotlin`). Para llevarlas a iPhone hay que implementarlas en Swift o con complementos de Flutter, por ejemplo `file_picker`, `share_plus`, `image_picker`, `local_auth` y `flutter_local_notifications`. Esa parte no se ha probado.
+
+Pasos en un Mac con Xcode y CocoaPods:
+
+```sh
+cd flutter_app
+flutter pub get
+flutter doctor -v
+open ios/Runner.xcworkspace
+```
+
+En Xcode, elegí tu equipo en **Signing & Capabilities** y conectá el iPhone. Con un Apple ID gratuito la app se instala por 7 días. Para TestFlight o App Store hace falta el Apple Developer Program. Después ejecutá `flutter run` o compilá con `flutter build ios`.
+
 ## Arquitectura y colaboración
 
 - `lib/presentacion` mantiene la navegación de libros, cuentas y movimientos y los componentes de Material 3.
