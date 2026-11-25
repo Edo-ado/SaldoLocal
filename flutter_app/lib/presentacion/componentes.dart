@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'iconos.dart';
 import 'tema.dart';
 
 class IconoSuave extends StatelessWidget {
@@ -226,10 +227,15 @@ class FilaSaldo extends StatelessWidget {
     required this.monto,
     required this.alTocar,
     this.tono = TonoFila.neutro,
+    this.compacta = false,
   });
-  final String icono, titulo, detalle, monto;
+  final IconoHuge icono;
+  final String titulo, detalle, monto;
   final VoidCallback alTocar;
   final TonoFila tono;
+
+  /// Sin tarjeta propia, para apilar filas dentro de otra tarjeta.
+  final bool compacta;
 
   @override
   Widget build(BuildContext context) {
@@ -244,6 +250,58 @@ class FilaSaldo extends StatelessWidget {
       TonoFila.transferencia => moradoSaldo,
       TonoFila.neutro => tintaSaldo,
     };
+    final contenido = Row(
+      spacing: 10,
+      children: [
+        Container(
+          width: 34,
+          height: 38,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: fondo,
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: iconoHuge(icono, size: 20, color: color),
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(titulo, style: const TextStyle(fontWeight: FontWeight.w600)),
+              if (detalle.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    detalle,
+                    style: const TextStyle(color: apagadoSaldo, fontSize: 12),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Flexible(
+          child: Text(
+            monto,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              color: colorMonto,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ],
+    );
+    if (compacta) {
+      return InkWell(
+        onTap: alTocar,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: contenido,
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Material(
@@ -258,58 +316,7 @@ class FilaSaldo extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: lineaSaldo),
             ),
-            child: Row(
-              spacing: 10,
-              children: [
-                Container(
-                  width: 34,
-                  height: 38,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: fondo,
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: Text(
-                    icono,
-                    style: TextStyle(color: color, fontSize: 18),
-                  ),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        titulo,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      if (detalle.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(
-                            detalle,
-                            style: const TextStyle(
-                              color: apagadoSaldo,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                Flexible(
-                  child: Text(
-                    monto,
-                    textAlign: TextAlign.end,
-                    style: TextStyle(
-                      color: colorMonto,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            child: contenido,
           ),
         ),
       ),
@@ -326,7 +333,8 @@ class BaldosaSaldo extends StatelessWidget {
     required this.fondo,
     required this.alTocar,
   });
-  final String icono, titulo;
+  final IconoHuge icono;
+  final String titulo;
   final Color fondo;
   final VoidCallback alTocar;
 
@@ -356,7 +364,7 @@ class BaldosaSaldo extends StatelessWidget {
                 color: fondo,
                 borderRadius: BorderRadius.circular(13),
               ),
-              child: Text(icono, style: const TextStyle(fontSize: 19)),
+              child: iconoHuge(icono, size: 21, color: moradoSaldo),
             ),
             Text(
               titulo,

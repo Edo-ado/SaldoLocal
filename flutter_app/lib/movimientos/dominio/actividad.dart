@@ -11,6 +11,8 @@ List<Movimiento> buscarActividad(
   Iterable<Movimiento> movimientos,
   Iterable<Cuenta> cuentas, {
   String mes = '',
+  String desde = '',
+  String hasta = '',
   String busqueda = '',
 }) {
   final nombres = {for (final cuenta in cuentas) cuenta.id: cuenta.nombre};
@@ -20,6 +22,8 @@ List<Movimiento> buscarActividad(
       .where(
         (m) =>
             (periodo.isEmpty || m.fecha.startsWith('$periodo-')) &&
+            (desde.isEmpty || m.fecha.compareTo(desde) >= 0) &&
+            (hasta.isEmpty || m.fecha.compareTo(hasta) <= 0) &&
             (consulta.isEmpty ||
                 [
                   nombresMovimiento[m.tipo],

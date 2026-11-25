@@ -61,3 +61,39 @@ String formatearImporte(int centesimos) {
   final signo = centesimos < 0 ? '-' : '';
   return '$signo${magnitud ~/ 100}.${(magnitud % 100).toString().padLeft(2, '0')}';
 }
+
+const _simbolosMoneda = {
+  'CRC': '₡',
+  'USD': r'$',
+  'EUR': '€',
+  'GBP': '£',
+  'JPY': '¥',
+  'CNY': 'CN¥',
+  'INR': '₹',
+  'KRW': '₩',
+  'PYG': '₲',
+  'BRL': r'R$',
+  'MXN': r'MX$',
+  'CAD': r'CA$',
+  'ARS': r'AR$',
+  'CLP': r'CL$',
+  'COP': r'COL$',
+  'UYU': r'$U',
+  'DOP': r'RD$',
+  'NIO': r'C$',
+  'PEN': 'S/',
+  'GTQ': 'Q',
+  'HNL': 'L',
+  'PAB': 'B/.',
+  'BOB': 'Bs',
+};
+
+/// Símbolo de la moneda ("₡" para CRC); sin símbolo conocido, el código.
+String simboloMoneda(String codigo) => _simbolosMoneda[codigo] ?? codigo;
+
+/// Importe con el símbolo de su moneda: "₡18500.00" o "CHF 18500.00".
+String dineroMoneda(String codigo, int centesimos) {
+  final simbolo = simboloMoneda(codigo);
+  final espacio = simbolo == codigo ? ' ' : '';
+  return '$simbolo$espacio${formatearImporte(centesimos)}';
+}

@@ -58,14 +58,14 @@ void main() {
         await tester.enterText(campo('Nombre'), 'Hogar');
         await tester.tap(find.text('Guardar'));
         // Un libro nuevo abre en la pestaña Cuentas, como en la primera versión.
-        await esperar(tester, find.text('＋ Cuenta'));
+        await esperar(tester, find.text('Cuenta'));
         await tester.pumpAndSettle();
 
         for (final (nombre, monto) in [
           ('Banco', '29000'),
           ('Efectivo', '5000'),
         ]) {
-          await tester.tap(find.text('＋ Cuenta'));
+          await tester.tap(find.text('Cuenta'));
           await tester.pumpAndSettle();
           await tester.enterText(campo('Nombre'), nombre);
           await tester.enterText(campo('Saldo inicial'), monto);
@@ -77,16 +77,13 @@ void main() {
 
         await tester.tap(pestana('Movimientos'));
         await tester.pumpAndSettle();
+        await tester.tap(find.byType(FloatingActionButton));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Transferencia'));
         await tester.pumpAndSettle();
-        tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = const Size(360, 680);
-        tester.view.viewInsets = const FakeViewPadding(bottom: 220);
-        addTearDown(tester.view.resetDevicePixelRatio);
+        tester.view.physicalSize = const Size(360, 740);
         addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetViewInsets);
         await tester.pumpAndSettle();
-        await tester.ensureVisible(campo('Importe o cálculo'));
         await tester.enterText(campo('Importe o cálculo'), '1/0');
         await tester.tap(find.text('Guardar'));
         await esperar(
@@ -95,20 +92,21 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect((await repo.movimientos((await repo.libroActivo())!)), isEmpty);
-        await tester.ensureVisible(campo('Importe o cálculo'));
         await tester.enterText(campo('Importe o cálculo'), '8000 + 2000');
         await tester.pumpAndSettle();
         expect(find.text('Resultado: 10000.00'), findsOneWidget);
-        await tester.ensureVisible(campo('Comisión (opcional)'));
+        await tester.tap(find.text('Detalles'));
+        await tester.pumpAndSettle();
         await tester.enterText(campo('Comisión (opcional)'), '500');
+        await tester.tap(find.text('Listo'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Guardar'));
-        tester.view.resetViewInsets();
         await esperarAusente(tester, find.text('Registrar movimiento'));
         await tester.pumpAndSettle();
         await tester.tap(pestana('Cuentas'));
         await tester.pumpAndSettle();
-        await esperar(tester, find.textContaining('CRC 18500.00'));
-        expect(find.textContaining('CRC 15000.00'), findsOneWidget);
+        await esperar(tester, find.textContaining('₡18500.00'));
+        expect(find.textContaining('₡15000.00'), findsOneWidget);
         expect((await repo.movimientos((await repo.libroActivo())!)).length, 2);
       });
     },
@@ -124,14 +122,24 @@ void main() {
         await repo.crearLibro((id: 'hogar', nombre: 'Hogar', moneda: 'CRC'));
         await repo.crearLibro((id: 'viaje', nombre: 'Viaje', moneda: 'USD'));
         await tester.pumpWidget(MainApp(abrir: () async => repo));
-        await esperar(tester, find.text('USD 0.00'));
+        await esperar(tester, find.text(r'$0.00'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Viaje'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Hogar').last);
-        await esperar(tester, find.text('CRC 0.00'));
+        // Los libros aparecen en la franja sobre el balance, con botón Nuevo.
+        expect(find.text('Nuevo'), findsOneWidget);
+        await tester.tap(find.text('Hogar'));
+        await esperar(tester, find.text('₡0.00'));
         await tester.pumpAndSettle();
         expect(await repo.libroActivo(), 'hogar');
+        // Tocar el libro activo permite elegir un ícono propio.
+        await tester.tap(find.text('Hogar'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('icono-auto')));
+        await tester.pump();
+        await tester.tap(find.text('Guardar'));
+        await esperarAusente(tester, find.text('Editar libro'));
+        await esperarAusente(tester, find.byType(CircularProgressIndicator));
+        await tester.pumpAndSettle();
+        expect((await repo.iconosLibros())['hogar'], 'auto');
         // Organizar no debe desbordar las baldosas (falla ante cualquier overflow).
         await tester.tap(pestana('Organizar'));
         await tester.pumpAndSettle();
