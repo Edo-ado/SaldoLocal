@@ -88,6 +88,20 @@ class RepositorioSqlite implements RepositorioLibros, RepositorioMovimientos {
       ),
   ];
 
+  /// Íconos elegidos por la persona para cada libro (id de libro → ícono).
+  Future<Map<String, String>> iconosLibros() async => {
+    for (final r in await _db.query('iconos_libro'))
+      r['libro'] as String: r['icono'] as String,
+  };
+
+  Future<void> elegirIconoLibro(String libro, String icono) =>
+      _escribir((tx) async {
+        await tx.insert('iconos_libro', {
+          'libro': libro,
+          'icono': icono,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+      });
+
   @override
   Future<String?> libroActivo() async {
     final seleccion = await _db.query('seleccion', columns: ['libro']);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../movimientos/dominio/movimiento.dart';
+import 'iconos.dart';
 import 'tema.dart';
 
 String mensajeError(Object error) => switch (error) {
@@ -18,6 +19,7 @@ Future<bool> formulario(
   List<Widget> Function(VoidCallback actualizar) campos,
   Future<void> Function() guardar, {
   Widget Function(BuildContext context)? extra,
+  bool fijo = false,
 }) async {
   final duracion = duracionInterfaz(context);
   var ocupado = false;
@@ -42,19 +44,23 @@ Future<bool> formulario(
               ),
               contentPadding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
               clipBehavior: Clip.antiAlias,
+              // En modo fijo el contenido cabe sin desplazarse; el scroll es solo un respaldo
+              // para pantallas muy bajas o con un aviso de error.
               scrollable: true,
-              insetPadding: const EdgeInsets.symmetric(
+              insetPadding: EdgeInsets.symmetric(
                 horizontal: 12,
-                vertical: 16,
+                vertical: fijo ? 12 : 16,
               ),
               content: SizedBox(
                 width: 420,
+                // Ventana alta: ocupa casi toda la pantalla.
+                height: fijo ? _altoFijo(context) : null,
                 child: AbsorbPointer(
                   absorbing: ocupado,
                   child: Column(
-                    mainAxisSize: MainAxisSize.min,
+                    mainAxisSize: fijo ? MainAxisSize.max : MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 12,
+                    spacing: fijo ? 8 : 12,
                     children: [
                       if (error != null)
                         Semantics(
@@ -140,6 +146,15 @@ Future<bool> formulario(
         ),
       ) ??
       false;
+}
+
+double _altoFijo(BuildContext context) {
+  final medidas = MediaQuery.of(context);
+  // Cabecera, botones, márgenes del diálogo y zonas seguras del sistema.
+  return (medidas.size.height - medidas.padding.vertical - 250).clamp(
+    530,
+    double.infinity,
+  );
 }
 
 class _Cabecera extends StatelessWidget {
@@ -228,79 +243,163 @@ Widget pestanasTipo<T>(
   ),
 );
 
-const _iconosCategoria = {
-  'Alimentación': '🍲',
-  'Transporte': '🚌',
-  'Hogar': '🏡',
-  'Salario': '💼',
-  'Comisión': '🧾',
-  'Otros': '🗂️',
-  'Salud': '🩺',
-  'Educación': '📚',
-  'Ahorro': '🪙',
-  'Viajes': '🧳',
-  'Ropa': '👕',
-};
-
-/// Cuadrícula de categorías con emoji, como la primera versión.
+/// Cuadrícula de categorías con ícono; se desplaza solo si no caben todas.
 Widget categoriasGrid(
   Iterable<String> categorias,
   String elegida,
   ValueChanged<String> cambiar,
   Color acento,
   Color suave,
-) {
-  final lista = categorias.toList();
-  Widget celda(String c) => SizedBox(
-    height: 55,
-    child: Material(
-      color: c == elegida ? suave : const Color(0xFFFAF8FC),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(9),
-        side: BorderSide(color: c == elegida ? acento : Colors.transparent),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(9),
-        onTap: () => cambiar(c),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              _iconosCategoria[c] ?? '🏷️',
-              style: const TextStyle(fontSize: 20),
-            ),
-            Text(
-              c,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
+) => GridView.count(
+  crossAxisCount: 4,
+  mainAxisSpacing: 6,
+  crossAxisSpacing: 6,
+  childAspectRatio: 1.2,
+  padding: EdgeInsets.zero,
+  children: [
+    for (final c in categorias)
+      Material(
+        color: c == elegida ? suave : const Color(0xFFFAF8FC),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+            color: c == elegida ? acento : Colors.transparent,
+            width: 1.5,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => cambiar(c),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: 5,
+            children: [
+              iconoHuge(
+                iconoCategoria(c),
+                size: 26,
                 color: c == elegida ? acento : tintaSaldo,
               ),
-            ),
-          ],
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: Text(
+                  c,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: c == elegida ? acento : tintaSaldo,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
+  ],
+);
+
+typedef OpcionCuenta = ({
+  String id,
+  String nombre,
+  IconoHuge icono,
+  String saldo,
+});
+
+/// Selector de cuenta en tarjetas con ícono, nombre y saldo.
+Widget selectorCuenta(
+  String titulo,
+  List<OpcionCuenta> opciones,
+  String? elegida,
+  ValueChanged<String> cambiar,
+  Color acento,
+  Color suave,
+) => Column(
+  crossAxisAlignment: CrossAxisAlignment.start,
+  spacing: 5,
+  children: [
+    Text(
+      titulo,
+      style: const TextStyle(
+        color: apagadoSaldo,
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+      ),
     ),
-  );
-  // Filas de cuatro: LayoutBuilder y Wrap no encajan con el ancho del diálogo.
-  return Column(
-    spacing: 5,
-    children: [
-      for (var i = 0; i < lista.length; i += 4)
-        Row(
-          spacing: 5,
-          children: [
-            for (var j = i; j < i + 4; j++)
-              Expanded(
-                child: j < lista.length ? celda(lista[j]) : const SizedBox(),
+    SizedBox(
+      height: 58,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          for (final o in opciones)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Material(
+                color: o.id == elegida ? suave : Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(
+                    color: o.id == elegida ? acento : lineaSaldo,
+                    width: o.id == elegida ? 1.5 : 1,
+                  ),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => cambiar(o.id),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 8,
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: o.id == elegida
+                                ? acento
+                                : const Color(0xFFF1ECF8),
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                          child: iconoHuge(
+                            o.icono,
+                            size: 19,
+                            color: o.id == elegida ? Colors.white : tintaSaldo,
+                          ),
+                        ),
+                        Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              o.nombre,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
+                            if (o.saldo.isNotEmpty)
+                              Text(
+                                o.saldo,
+                                style: const TextStyle(
+                                  color: apagadoSaldo,
+                                  fontSize: 11,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-          ],
-        ),
-    ],
-  );
-}
+            ),
+        ],
+      ),
+    ),
+  ],
+);
 
 /// Teclado numérico con operaciones, igual al de la primera versión.
 class TecladoImporte extends StatelessWidget {
@@ -309,7 +408,9 @@ class TecladoImporte extends StatelessWidget {
     required this.controlador,
     required this.alCambiar,
     required this.acento,
+    this.altoTecla = 38,
   });
+  final double altoTecla;
   final TextEditingController controlador;
   final VoidCallback alCambiar;
   final Color acento;
@@ -340,19 +441,19 @@ class TecladoImporte extends StatelessWidget {
     alCambiar();
   }
 
-  // Filas con Expanded: GridView no admite dimensiones intrínsecas en AlertDialog.
+  // Teclas compactas de alto fijo.
   @override
   Widget build(BuildContext context) => Column(
-    spacing: 4,
+    spacing: 6,
     children: [
       for (var fila = 0; fila < 4; fila++)
-        Row(
-          spacing: 4,
-          children: [
-            for (var i = fila * 4; i < fila * 4 + 4; i++)
-              Expanded(
-                child: SizedBox(
-                  height: 40,
+        SizedBox(
+          height: altoTecla,
+          child: Row(
+            spacing: 6,
+            children: [
+              for (var i = fila * 4; i < fila * 4 + 4; i++)
+                Expanded(
                   child: Material(
                     color: Colors.white,
                     shape: RoundedRectangleBorder(
@@ -372,7 +473,8 @@ class TecladoImporte extends StatelessWidget {
                           child: Text(
                             _teclas[i],
                             style: TextStyle(
-                              fontSize: 18,
+                              fontSize: 16,
+                              height: 1,
                               fontWeight: FontWeight.w600,
                               color: i % 4 == 3
                                   ? acento
@@ -384,8 +486,8 @@ class TecladoImporte extends StatelessWidget {
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
     ],
   );
@@ -451,3 +553,141 @@ Widget categoriaSugerida(
     ),
   ),
 );
+
+/// Botón que despliega la lista de cuentas; el elegido se ve en el propio botón.
+Widget desplegableCuenta(
+  String titulo,
+  List<OpcionCuenta> opciones,
+  String? elegida,
+  ValueChanged<String> cambiar,
+  Color acento,
+  Color suave,
+) {
+  final actual = opciones.where((o) => o.id == elegida).firstOrNull;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 5,
+    children: [
+      Text(
+        titulo,
+        style: const TextStyle(
+          color: apagadoSaldo,
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      LayoutBuilder(
+        builder: (context, caja) => PopupMenuButton<String>(
+          tooltip: titulo,
+          position: PopupMenuPosition.under,
+          constraints: BoxConstraints(minWidth: caja.maxWidth, maxWidth: 400),
+          offset: const Offset(0, 4),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          onSelected: cambiar,
+          itemBuilder: (_) => [
+            for (final o in opciones)
+              PopupMenuItem<String>(
+                value: o.id,
+                child: Row(
+                  spacing: 10,
+                  children: [
+                    iconoHuge(
+                      o.icono,
+                      size: 20,
+                      color: o.id == elegida ? acento : tintaSaldo,
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            o.nombre,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: o.id == elegida ? acento : tintaSaldo,
+                            ),
+                          ),
+                          if (o.saldo.isNotEmpty)
+                            Text(
+                              o.saldo,
+                              style: const TextStyle(
+                                color: apagadoSaldo,
+                                fontSize: 11,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (o.id == elegida)
+                      Icon(Icons.check_rounded, color: acento, size: 20),
+                  ],
+                ),
+              ),
+          ],
+          child: Container(
+            height: 78,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: suave,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: acento, width: 1.5),
+            ),
+            child: Row(
+              spacing: 8,
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: acento,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: iconoHuge(
+                    actual?.icono ?? iconoCuenta,
+                    size: 26,
+                    color: Colors.white,
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        actual?.nombre ?? 'Elegir',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 18,
+                        ),
+                      ),
+                      if (actual != null && actual.saldo.isNotEmpty)
+                        Text(
+                          actual.saldo,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: apagadoSaldo,
+                            fontSize: 13,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: acento,
+                  size: 30,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
+}

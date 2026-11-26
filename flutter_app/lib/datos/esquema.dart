@@ -1,6 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 
-const versionEsquema = 3;
+const versionEsquema = 4;
 const clave = 'id TEXT NOT NULL CHECK(length(id)>0)';
 const porLibro = 'libro TEXT NOT NULL REFERENCES libros(id), $clave';
 const primaria = 'PRIMARY KEY(libro,id)';
@@ -46,6 +46,11 @@ const migraciones = [
       libro TEXT NOT NULL REFERENCES libros(id))''',
   ],
   ['CREATE TABLE integracion (id TEXT NOT NULL PRIMARY KEY)'],
+  [
+    '''CREATE TABLE iconos_libro (
+      libro TEXT NOT NULL PRIMARY KEY REFERENCES libros(id) ON DELETE CASCADE,
+      icono TEXT NOT NULL CHECK(length(icono)>0))''',
+  ],
 ];
 
 Future<void> migrar(Database db, int anterior, int nueva) async {

@@ -301,7 +301,7 @@ class _PantallaPlanesState extends State<PantallaPlanes> {
         children: [
           Text(meta.nombre, style: Theme.of(context).textTheme.titleMedium),
           Text(
-            '$moneda ${formatearImporte(monto)} de ${formatearImporte(meta.objetivo)}',
+            '${dineroMoneda(moneda, monto)} de ${formatearImporte(meta.objetivo)}',
           ),
           LinearProgressIndicator(
             value: (monto / meta.objetivo).clamp(0, 1).toDouble(),

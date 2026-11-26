@@ -92,8 +92,7 @@ class _PantallaReportesState extends State<PantallaReportes> {
     Widget contenido;
     try {
       final valores = proyectar(widget.cuentas, widget.movimientos, hoy);
-      String dinero(int monto) =>
-          '${widget.libro.moneda} ${formatearImporte(monto)}';
+      String dinero(int monto) => dineroMoneda(widget.libro.moneda, monto);
       contenido = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -161,8 +160,7 @@ class _PantallaReportesState extends State<PantallaReportes> {
         ),
       );
     }
-    String dinero(int monto) =>
-        '${widget.libro.moneda} ${formatearImporte(monto)}';
+    String dinero(int monto) => dineroMoneda(widget.libro.moneda, monto);
     final (:mes, :desde, :hasta, :cuenta) = filtro;
     final rango = desde != null || hasta != null
         ? '${desde ?? 'Inicio'} – ${hasta ?? 'Sin fecha final'}'
